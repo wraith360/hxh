@@ -149,6 +149,19 @@
   .btn-red { border-color: var(--red); color: var(--red); }
   .btn-red:hover { background: var(--red); color: white; box-shadow: 0 0 30px rgba(231,76,60,0.3); }
 
+  /* ── Forfeit Button ── */
+  .forfeit-btn {
+    padding: 6px 14px; font-family: 'Rajdhani', sans-serif; font-weight: 700;
+    font-size: 11px; letter-spacing: 1px; text-transform: uppercase;
+    border: 1px solid rgba(231,76,60,0.4); border-radius: 4px;
+    background: transparent; color: rgba(231,76,60,0.6);
+    cursor: pointer; transition: all 0.3s;
+  }
+  .forfeit-btn:hover {
+    border-color: var(--red); color: var(--red);
+    background: rgba(231,76,60,0.1);
+  }
+
   /* ── Story Text ── */
   .scene-art {
     font-size: clamp(40px, 8vw, 80px); margin-bottom: 20px;
@@ -345,6 +358,9 @@
       <span class="hud-label">Phase</span>
       <span class="hud-value" id="hud-scene">—</span>
     </div>
+    <div class="hud-item">
+      <button class="forfeit-btn" onclick="confirmForfeit()">Forfeit</button>
+    </div>
   </div>
 
   <div id="scene"></div>
@@ -434,6 +450,25 @@ function render(html) {
   wrapper.innerHTML = html;
   sceneEl().appendChild(wrapper);
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ── FORFEIT CONFIRMATION ──
+function confirmForfeit() {
+  const overlay = document.createElement('div');
+  overlay.className = 'game-over-overlay';
+  overlay.style.animation = 'none';
+  overlay.style.background = 'rgba(0,0,0,0.85)';
+  overlay.innerHTML = `
+    <div style="font-family: 'Cinzel', serif; font-size: 32px; color: var(--red); letter-spacing: 4px; margin-bottom: 10px;">FORFEIT?</div>
+    <div style="font-size: 16px; color: rgba(255,255,255,0.6); margin-bottom: 30px; max-width: 400px; text-align: center; line-height: 1.6;">
+      Are you sure you want to give up? All progress will be lost and you'll start from the beginning.
+    </div>
+    <div style="display:flex; gap:12px;">
+      <button class="btn btn-red" onclick="this.closest('.game-over-overlay').remove(); sceneTitle();" style="padding:10px 28px; font-size:14px;">Yes, Forfeit</button>
+      <button class="btn" onclick="this.closest('.game-over-overlay').remove();" style="padding:10px 28px; font-size:14px;">Keep Playing</button>
+    </div>
+  `;
+  document.body.appendChild(overlay);
 }
 
 // ── GAME OVER ──
@@ -927,6 +962,22 @@ function meetLK() {
       <div class="dialogue-text">"The name's <span class="highlight">Leorio</span>. And don't let the suit fool you — I'm here to become a doctor. But you need money for that, and Hunters make money."</div>
     </div>
     <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"Nice to meet you, Leorio!"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"That's <span class="gold">MR. Leorio</span> to you! Show some respect, I'm older than all of you!"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"...Sure thing, Leorio."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"I JUST SAID—! ...Forget it."</div>
+    </div>
+    <div class="dialogue">
       <div class="dialogue-speaker">??? (Blond with Red Eyes)</div>
       <div class="dialogue-text">"I'm <span class="highlight">Kurapika</span>. I'm the last survivor of the Kurta Clan. I have my own reasons for becoming a Hunter."</div>
     </div>
@@ -943,9 +994,17 @@ function meetLK() {
       <div class="character-card"><div class="char-emoji">👔</div><div class="char-name">Leorio</div><div class="char-role">Ally</div></div>
       <div class="character-card"><div class="char-emoji">🔴</div><div class="char-name">Kurapika</div><div class="char-role">Ally</div></div>
     </div>
+    ${state.hp < state.maxHp ? `
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"Hey, you look pretty banged up. I'm studying to be a doctor, so let me take a look..." <em>*pulls out a small medical kit*</em> "Here — bandages and some herbal ointment. It's not much, but it should help."</div>
+    </div>
+    <div class="scene-text"><span class="highlight">Leorio gave you a Medical Kit! (+20 HP)</span></div>
+    ` : ''}
     <button class="btn" onclick="sceneHisoka()">Continue →</button>
   `);
   state.allies.push('Leorio', 'Kurapika');
+  if (state.hp < state.maxHp) { heal(20); addItem('🩹 Medical Kit'); }
 }
 
 // ══════════════════════════════════════════════
@@ -969,7 +1028,7 @@ function sceneHisoka() {
     </div>
     <div class="dialogue">
       <div class="dialogue-speaker">Leorio</div>
-      <div class="dialogue-text">"What the hell... just looking at him gives me chills."</div>
+      <div class="dialogue-text">"Whoa... just looking at him gives me chills."</div>
     </div>
     <div class="scene-text">
       Hisoka notices your group. His eyes linger on Gon for a moment... then slide to you. A thin smile creeps across his face.
@@ -1174,9 +1233,11 @@ function runMarathon() {
   const bar = document.getElementById('marathon-bar');
   const kmText = document.getElementById('marathon-km');
   const events = document.getElementById('marathon-events');
+  let marathonHealed = false;
   const milestones = {
     20: { speaker: 'Killua', text: '"This is boring. I expected more of a challenge." *rides skateboard*', emoji: '🛹' },
-    40: { speaker: 'Leorio', text: '"I... can\'t... breathe... Why did I wear a SUIT?!"', emoji: '😰' },
+    40: { speaker: 'Leorio', text: '"I... can\'t... breathe... Why did I wear a SUIT?!"', emoji: '😰', followUp: { speaker: 'Gon', text: '"Hang in there, Leorio!"', emoji: '🧑‍🎣' }, correction: { speaker: 'Leorio', text: '"It\'s... MR... Leorio...!" *gasping for air*', emoji: '😤' } },
+    50: { speaker: '${state.name}', text: null, emoji: '🥤', isPickup: true },
     60: { speaker: 'Gon', text: `"Don't give up, ${state.name}! We're almost there! I can feel fresh air ahead!"`, emoji: '💪' },
     75: { speaker: 'Kurapika', text: '"The exit is close. Satotz is speeding up — this is the final push. Don\'t fall behind!"', emoji: '🏁' },
   };
@@ -1189,14 +1250,45 @@ function runMarathon() {
 
     if (milestones[km]) {
       const m = milestones[km];
-      const div = document.createElement('div');
-      div.className = 'dialogue fade-in';
-      div.style.maxWidth = '620px'; div.style.margin = '15px auto';
-      div.innerHTML = `
-        <div class="dialogue-speaker">${m.speaker} ${m.emoji}</div>
-        <div class="dialogue-text">${m.text}</div>
-      `;
-      events.appendChild(div);
+      if (m.isPickup && !marathonHealed && state.hp < state.maxHp) {
+        marathonHealed = true;
+        const div = document.createElement('div');
+        div.className = 'dialogue fade-in';
+        div.style.maxWidth = '620px'; div.style.margin = '15px auto';
+        div.innerHTML = `
+          <div class="dialogue-speaker">Lucky Find! 🥤</div>
+          <div class="dialogue-text">You spot a dropped applicant's bag on the side of the tunnel. Inside you find an <span class="highlight">Energy Drink</span> and a <span class="highlight">Protein Bar</span>! You chug and eat while running. (+15 HP)</div>
+        `;
+        events.appendChild(div);
+        heal(15); addItem('🥤 Energy Drink'); addItem('🍫 Protein Bar');
+      } else if (!m.isPickup) {
+        const div = document.createElement('div');
+        div.className = 'dialogue fade-in';
+        div.style.maxWidth = '620px'; div.style.margin = '15px auto';
+        div.innerHTML = `
+          <div class="dialogue-speaker">${m.speaker} ${m.emoji}</div>
+          <div class="dialogue-text">${m.text}</div>
+        `;
+        events.appendChild(div);
+        if (m.followUp) {
+          setTimeout(() => {
+            const fu = document.createElement('div');
+            fu.className = 'dialogue fade-in';
+            fu.style.maxWidth = '620px'; fu.style.margin = '15px auto';
+            fu.innerHTML = `<div class="dialogue-speaker">${m.followUp.speaker} ${m.followUp.emoji}</div><div class="dialogue-text">${m.followUp.text}</div>`;
+            events.appendChild(fu);
+          }, 400);
+        }
+        if (m.correction) {
+          setTimeout(() => {
+            const cr = document.createElement('div');
+            cr.className = 'dialogue fade-in';
+            cr.style.maxWidth = '620px'; cr.style.margin = '15px auto';
+            cr.innerHTML = `<div class="dialogue-speaker">${m.correction.speaker} ${m.correction.emoji}</div><div class="dialogue-text">${m.correction.text}</div>`;
+            events.appendChild(cr);
+          }, 800);
+        }
+      }
     }
 
     if (km >= 80) {
@@ -1509,6 +1601,1081 @@ function sceneWetlandsSurvive() {
       You look around. Of the hundreds who started, only a few dozen remain. Your group is intact — Gon, Killua, Leorio, Kurapika, and you.
       ${state.hisokaWhisper ? `<br><br><span class="purple">You notice Hisoka in the crowd. He catches your eye and winks. Whatever he whispered to Gon... you still don't know.</span>` : ''}
     </div>
+    ${state.hp < state.maxHp ? `
+    <div class="dialogue">
+      <div class="dialogue-speaker">Kurapika</div>
+      <div class="dialogue-text">"Here — I picked these <span class="highlight">Healing Herbs</span> while we were in the wetlands. They grow near the fog line. Chew on them, they'll help with the pain." (+25 HP)</div>
+    </div>` : ''}
+    <div class="character-row">
+      <div class="character-card"><div class="char-emoji">⭐</div><div class="char-name">${state.name}</div><div class="char-role">HP: ${state.hp < state.maxHp ? state.hp + '+25' : state.hp}/${state.maxHp}</div></div>
+      <div class="character-card"><div class="char-emoji">🧑‍🎣</div><div class="char-name">Gon</div><div class="char-role">Ally</div></div>
+      <div class="character-card"><div class="char-emoji">⚡</div><div class="char-name">Killua</div><div class="char-role">Ally</div></div>
+      <div class="character-card"><div class="char-emoji">👔</div><div class="char-name">Leorio</div><div class="char-role">Ally</div></div>
+      <div class="character-card"><div class="char-emoji">🔴</div><div class="char-name">Kurapika</div><div class="char-role">Ally</div></div>
+    </div>
+    <button class="btn btn-gold" onclick="scenePhase2Intro()">Proceed to Phase 2 →</button>
+  `);
+  if (state.hp < state.maxHp) { heal(25); addItem('🌿 Healing Herbs'); }
+}
+
+// ══════════════════════════════════════════════
+//  PHASE 2: THE GOURMET HUNTERS
+// ══════════════════════════════════════════════
+
+function scenePhase2Intro() {
+  state.phase = 'Phase 2';
+  updateHud();
+  render(`
+    <div class="scene-art">🍖</div>
+    <div class="scene-title">Phase 2 — The Gourmet Hunters</div>
+    <div class="scene-text">
+      Beyond the gate, you find yourself in a wide clearing surrounded by forest. A massive building sits at the center — it looks like some kind of kitchen complex. Two figures stand before the remaining applicants.
+      <br><br>
+      The first is an <span class="gold">enormous man</span> — easily the biggest person you've ever seen. His belly alone is the size of a small car. He looks at the crowd with sleepy, hungry eyes.
+      <br><br>
+      The second is a <span class="gold">young woman</span> with turquoise hair, arms crossed, looking thoroughly unimpressed by every single one of you.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Buhara (The Giant)</div>
+      <div class="dialogue-text">"I'm <span class="highlight">Buhara</span>, one of the Phase 2 examiners. I'm a Gourmet Hunter."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Menchi (Turquoise Hair)</div>
+      <div class="dialogue-text">"And I'm <span class="highlight">Menchi</span>. Also a Gourmet Hunter. For this phase, you'll need to satisfy our appetites."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Buhara</div>
+      <div class="dialogue-text">"My test is simple. I want you to make me a <span class="gold">whole roast pig</span>. But not just any pig..."</div>
+    </div>
+    <button class="btn" onclick="scenePigReveal()">Continue →</button>
+  `);
+}
+
+function scenePigReveal() {
+  render(`
+    <div class="scene-art">🐗</div>
+    <div class="scene-title">The Great Stamp</div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Buhara</div>
+      <div class="dialogue-text">"The pig you need to catch is the <span class="gold">Great Stamp</span> — the most dangerous pig in the world. It lives in that forest behind me. Each of you must catch one, cook it, and bring it to me. You have until sunset."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"A pig? That's it? How hard can catching a pig be?"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"...I have a bad feeling about this."</div>
+    </div>
+    <div class="scene-text">
+      Buhara points toward the dense forest at the edge of the clearing. From somewhere deep within, you hear a sound — a deep, rumbling snort that shakes the ground beneath your feet.
+      <br><br>
+      What do you do?
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="pigChoice('A')">
+        <span class="choice-letter">A</span> <strong>"Easy!"</strong> Crack your knuckles and sprint into the forest. A pig is a pig — how bad can it be?
+      </button>
+      <button class="choice-btn" onclick="pigChoice('B')">
+        <span class="choice-letter">B</span> <strong>Ask about the pig.</strong> "Wait — are these some kind of special pig? Or just a regular pig?"
+      </button>
+      <button class="choice-btn" onclick="pigChoice('C')">
+        <span class="choice-letter">C</span> <strong>Walk slowly toward the forest.</strong> No need to rush in. Take your time and observe first.
+      </button>
+    </div>
+  `);
+}
+
+function pigChoice(choice) {
+  state.choices.push({ scene: 'pig', choice });
+  if (choice === 'A') pigChoiceA();
+  else if (choice === 'B') pigChoiceB();
+  else pigChoiceC();
+}
+
+// ── Pig Option A: Rush in — DEATH ──
+function pigChoiceA() {
+  render(`
+    <div class="scene-art">🏃‍♂️</div>
+    <div class="scene-title">"Easy!"</div>
+    <div class="scene-text">
+      You sprint into the forest at full speed, confidence surging through your veins. A pig. Just a pig. You've eaten pork a thousand times — how tough can the thing that becomes pork really be?
+      <br><br>
+      You push through the underbrush, following the snorting sounds. And then you see it.
+      <br><br>
+      The <span class="danger">Great Stamp</span> is not "just a pig."
+      <br><br>
+      It's the size of a <span class="danger">rhinoceros</span>. Its snout is armored with bony plates. Its tusks are as long as your arms. Its tiny, furious eyes lock onto you like a guided missile.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">${state.name}</div>
+      <div class="dialogue-text">"...That is not a pig."</div>
+    </div>
+    <button class="btn" onclick="pigDeathA()">It charges →</button>
+  `);
+}
+
+function pigDeathA() {
+  render(`
+    <div class="scene-art">🐗💨</div>
+    <div class="scene-title">Trampled</div>
+    <div class="scene-text">
+      The Great Stamp lowers its massive head and <span class="danger">charges</span>. The ground shakes with every thundering step. You try to dodge, but you're too close — you ran right into its territory with no plan, no weapons, and no idea what you were facing.
+      <br><br>
+      The pig hits you like a freight train. You go flying through the air, crashing through tree branches and slamming into the dirt.
+      <br><br>
+      Before you can even process the pain, the pig wheels around and charges again. And again. And again.
+      <br><br>
+      The Great Stamp doesn't just attack — it <span class="danger">doesn't stop</span> until the threat is eliminated.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon (from far away)</div>
+      <div class="dialogue-text">"${state.name}?! ${state.name}, where are you?!"</div>
+    </div>
+    <div class="scene-text">
+      He won't find you in time. The forest floor becomes your grave.
+      <br><br>
+      <span class="danger">Never underestimate the Great Stamp.</span>
+    </div>
+  `);
+  setTimeout(() => gameOver("Trampled to death by the Great Stamp. Never rush in without a plan."), 2500);
+}
+
+// ── Pig Option B: Ask about it ──
+function pigChoiceB() {
+  render(`
+    <div class="scene-art">❓</div>
+    <div class="scene-title">A Smart Question</div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">${state.name}</div>
+      <div class="dialogue-text">"Wait — are these some kind of special pig? Or just a regular pig?"</div>
+    </div>
+    <div class="scene-text">
+      Buhara looks at you with a faint grin. Menchi raises an eyebrow — the first time she's looked even slightly interested in any applicant.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Buhara</div>
+      <div class="dialogue-text">"You'll see..."</div>
+    </div>
+    <div class="scene-text">
+      That's all he says. His smile widens, and he pats his enormous belly. Not exactly reassuring.
+      <br><br>
+      What do you do now?
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="pigSubB('forfeit')">
+        <span class="choice-letter">A</span> <strong>Forfeit.</strong> If he won't even tell you what you're up against, maybe this isn't worth the risk.
+      </button>
+      <button class="choice-btn" onclick="pigSubB('rush')">
+        <span class="choice-letter">B</span> <strong>Just go for it.</strong> You've wasted enough time asking. Sprint into the forest and find these pigs!
+      </button>
+      <button class="choice-btn" onclick="pigSubB('askmore')">
+        <span class="choice-letter">C</span> <strong>Ask more about it.</strong> Press Buhara for more details. You need information.
+      </button>
+    </div>
+  `);
+}
+
+function pigSubB(choice) {
+  if (choice === 'forfeit') {
+    render(`
+      <div class="scene-art">🏳️</div>
+      <div class="scene-title">Forfeit</div>
+      <div class="scene-text">
+        You look at the dark forest, listen to the ground-shaking snorts echoing from within, and decide this isn't worth dying over.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"I... I forfeit."</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Killua</div>
+        <div class="dialogue-text">"You're giving up? Seriously? We didn't survive a hurricane and Swindler's Swamp for you to quit at a pig."</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Gon</div>
+        <div class="dialogue-text">"${state.name}... don't give up! We can do this together!"</div>
+      </div>
+      <div class="scene-text">
+        But you've made your decision. You step back from the forest. Menchi shakes her head in disappointment. Buhara simply shrugs.
+        <br><br>
+        <span class="danger">Your Hunter Exam is over.</span>
+      </div>
+    `);
+    setTimeout(() => gameOver("You forfeited Phase 2. A true Hunter never gives up."), 2500);
+  } else if (choice === 'rush') {
+    pigChoiceA(); // Same death as rushing in
+  } else {
+    // Ask more — loops back
+    render(`
+      <div class="scene-art">❓</div>
+      <div class="scene-title">No More Answers</div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"Come on, can you at least give us a hint? How big are they? Are they aggressive? What do they eat?"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Buhara</div>
+        <div class="dialogue-text">"Part of the test is figuring that out yourself. I've told you all I'm going to tell you."</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Menchi</div>
+        <div class="dialogue-text">"Stop stalling. You're wasting daylight."</div>
+      </div>
+      <div class="scene-text">
+        No more information coming your way. You'll have to decide — go in, or give up.
+      </div>
+      <div class="choices">
+        <button class="choice-btn" onclick="pigSubB('forfeit')">
+          <span class="choice-letter">A</span> <strong>Forfeit.</strong> You still don't know enough. It's too risky.
+        </button>
+        <button class="choice-btn" onclick="pigSubB('rush')">
+          <span class="choice-letter">B</span> <strong>Just go for it.</strong> Sprint into the forest — no more hesitating!
+        </button>
+        <button class="choice-btn" onclick="pigChoiceC()">
+          <span class="choice-letter">C</span> <strong>Walk slowly toward the forest.</strong> Enter carefully instead of rushing.
+        </button>
+      </div>
+    `);
+  }
+}
+
+// ── Pig Option C: Walk slowly ──
+function pigChoiceC() {
+  render(`
+    <div class="scene-art">🚶</div>
+    <div class="scene-title">A Cautious Approach</div>
+    <div class="scene-text">
+      While other applicants rush headlong into the forest, you take a different approach. You walk slowly, staying at the tree line, watching and listening.
+      <br><br>
+      Within minutes, you hear it — screaming. Applicants come sprinting back out of the forest, terror on their faces. Behind them, <span class="danger">enormous pigs</span> the size of trucks barrel through the trees, tusks gleaming, trampling everything in their path.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Panicked Applicant</div>
+      <div class="dialogue-text">"THEY'RE HUGE!! RUN!! THOSE AREN'T PIGS, THEY'RE MONSTERS!!"</div>
+    </div>
+    <div class="scene-text">
+      Applicants are getting launched into the air like ragdolls. The Great Stamps charge with devastating force, sending people flying left and right. It's absolute chaos.
+      <br><br>
+      What do you do?
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="pigSlowSub('run')">
+        <span class="choice-letter">A</span> <strong>Run away!</strong> Turn around and get out of here. This is insane — you'll forfeit before becoming pig food.
+      </button>
+      <button class="choice-btn" onclick="pigSlowSub('warn')">
+        <span class="choice-letter">B</span> <strong>Warn people.</strong> Rush in and try to pull applicants out of danger, yelling warnings.
+      </button>
+      <button class="choice-btn" onclick="pigSlowSub('observe')">
+        <span class="choice-letter">C</span> <strong>Keep watching.</strong> Stay at the edge and observe. There must be a weakness — every creature has one.
+      </button>
+    </div>
+  `);
+}
+
+function pigSlowSub(choice) {
+  if (choice === 'run') {
+    render(`
+      <div class="scene-art">🏃‍♂️💨</div>
+      <div class="scene-title">Running Away</div>
+      <div class="scene-text">
+        You turn and run. Your legs carry you back toward the clearing, away from the thundering hooves and screaming applicants. The sounds of destruction fade behind you.
+        <br><br>
+        You stop in the clearing, panting, hands on your knees. You're safe. But you don't have a pig.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Menchi</div>
+        <div class="dialogue-text">"Running away? And here I thought you might actually be interesting."</div>
+      </div>
+      <div class="scene-text">
+        Without a pig, you can't pass. Time runs out. You watch as other applicants — the ones brave enough and smart enough — return with their catches.
+        <br><br>
+        <span class="danger">Your Hunter Exam is over.</span>
+      </div>
+    `);
+    setTimeout(() => gameOver("You ran from the Great Stamps and couldn't complete Phase 2."), 2500);
+  } else if (choice === 'warn') {
+    render(`
+      <div class="scene-art">📢</div>
+      <div class="scene-title">Saving Others Again</div>
+      <div class="scene-text">
+        Just like on the boat, your instinct is to help. You rush into the chaos, grabbing applicants by the arm, pulling them out of charging paths, screaming warnings.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"GET OUT OF THE WAY! DON'T RUN IN A STRAIGHT LINE — THEY CAN'T TURN FAST!!"</div>
+      </div>
+      <div class="scene-text">
+        You manage to pull a few people to safety, but in the process, a Great Stamp clips you with its massive shoulder. You spin through the air and crash into a tree trunk. Pain explodes through your body.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text">"${state.name}! Hang on, I've got you!" <em>*starts patching you up*</em></div>
+      </div>
+      <div class="scene-text">
+        Leorio's basic medical skills stop the bleeding, but you're hurt badly. Still, you helped people — and you noticed something while you were in there. The pigs seem to have a spot on their face that's more sensitive...
+      </div>
+      <button class="btn" onclick="pigWeakSpotScene()">Continue (injured) →</button>
+    `);
+    setTimeout(() => takeDamage(50), 500);
+  } else {
+    // Observe — best path
+    render(`
+      <div class="scene-art">👁️</div>
+      <div class="scene-title">Observation</div>
+      <div class="scene-text">
+        You stay at the edge, crouching behind a fallen tree, watching the carnage unfold. Your eyes scan the Great Stamps carefully. They're powerful, fast, and aggressive — but there has to be a weakness.
+        <br><br>
+        You watch applicant after applicant get launched. The pigs charge head-first, using their armored snouts like battering rams. But when one pig snorts and rubs its face against a tree...
+        <br><br>
+        <span class="highlight">There.</span>
+        <br><br>
+        The <span class="highlight">forehead</span>. Right above the snout, between the eyes — there's a spot where the bony plates don't connect. It's softer. When a branch falls and hits one pig there, it <span class="highlight">drops instantly</span>, knocked completely unconscious.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"Their forehead... that's their weak spot!"</div>
+      </div>
+      <button class="btn" onclick="pigWeakSpotScene()">You found the weakness! →</button>
+    `);
+  }
+}
+
+function pigWeakSpotScene() {
+  render(`
+    <div class="scene-art">🎣💥</div>
+    <div class="scene-title">The Weak Spot</div>
+    <div class="scene-text">
+      You share your discovery with the group. Gon's eyes light up immediately.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"The forehead? Leave it to me!"</div>
+    </div>
+    <div class="scene-text">
+      Gon pulls out his <span class="gold">fishing rod</span> — the same one he used to catch the Master of the Swamp back on Whale Island. He whips it through the air with incredible precision.
+      <br><br>
+      A Great Stamp comes charging straight at your group. Gon steps forward, plants his feet, and swings the fishing rod with everything he has.
+      <br><br>
+      <span class="highlight">CRACK!</span>
+      <br><br>
+      The rod connects perfectly with the pig's forehead. The massive beast's eyes roll back, its legs buckle, and it crashes to the ground, sliding to a stop at your feet. Completely unconscious.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"...Nice."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Kurapika</div>
+      <div class="dialogue-text">"One hit. Remarkable."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"Now THAT'S what I'm talking about! Great job, Gon! And nice scouting, ${state.name}! Let's get cooking!"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">${state.name}</div>
+      <div class="dialogue-text">"Thanks, Leorio!"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"<span class="gold">MR.</span> Leorio! How many times do I have to—"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"Nobody's ever going to call you that."</div>
+    </div>
+    <div class="scene-text">
+      Word spreads quickly. Other applicants see the technique and start aiming for the forehead too. Soon, the clearing is full of unconscious Great Stamps ready to be roasted.
+      <br><br>
+      Now comes the real challenge — <span class="gold">cooking it</span>.
+    </div>
+    ${state.hp < state.maxHp ? `
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"Oh! ${state.name}, look what I found near the pig's den!" <em>*holds up a cluster of bright berries*</em> "These are <span class="highlight">Vitality Berries</span>! My aunt Mito used to make medicine from them. Eat some — they'll make you feel better!"</div>
+    </div>
+    <div class="scene-text"><span class="highlight">Gon gave you Vitality Berries! (+20 HP)</span></div>
+    ` : ''}
+    <button class="btn btn-gold" onclick="sceneCooking()">Start Cooking →</button>
+  `);
+  if (state.hp < state.maxHp) { heal(20); addItem('🫐 Vitality Berries'); }
+}
+
+// ══════════════════════════════════════════════
+//  COOKING THE PIG
+// ══════════════════════════════════════════════
+
+function sceneCooking() {
+  render(`
+    <div class="scene-art">🔥</div>
+    <div class="scene-title">Time to Cook</div>
+    <div class="scene-text">
+      You've got your Great Stamp. Now you need to roast it to perfection for Buhara. Cooking stations are set up around the clearing with fire pits, spits, and a selection of seasonings and toppings.
+      <br><br>
+      First things first — <span class="gold">how do you want to cook it?</span>
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="cookMethod('spit')">
+        <span class="choice-letter">A</span> <strong>Classic spit roast.</strong> Skewer the whole pig on a spit and slow-roast it over an open flame. Traditional and reliable.
+      </button>
+      <button class="choice-btn" onclick="cookMethod('pit')">
+        <span class="choice-letter">B</span> <strong>Underground pit roast.</strong> Dig a pit, fill it with hot coals, wrap the pig in leaves, and bury it. Low and slow.
+      </button>
+      <button class="choice-btn" onclick="cookMethod('blaze')">
+        <span class="choice-letter">C</span> <strong>High-heat blaze roast.</strong> Build a massive bonfire and blast the pig with intense heat for a crispy exterior.
+      </button>
+    </div>
+  `);
+}
+
+function cookMethod(method) {
+  state.choices.push({ scene: 'cookMethod', choice: method });
+  let methodDesc = '';
+  if (method === 'spit') methodDesc = 'You set up the spit and carefully position the pig over the flames. The fat drips and sizzles, filling the air with an incredible aroma.';
+  else if (method === 'pit') methodDesc = 'You dig deep, layer in the coals, wrap the pig in broad forest leaves, and bury it. The earth itself becomes your oven. Smoke curls up through the soil.';
+  else methodDesc = 'You build an inferno. The flames roar and lick at the pig\'s skin, crisping it to a perfect golden-brown crackle. The heat is intense, but the results speak for themselves.';
+
+  render(`
+    <div class="scene-art">🔥</div>
+    <div class="scene-title">Cooking in Progress...</div>
+    <div class="scene-text">${methodDesc}</div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"Not bad. Now what are you putting on it?"</div>
+    </div>
+    <div class="scene-text">
+      Now for the toppings and seasoning. <span class="gold">Choose your flavor profile:</span>
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="cookToppings('herb')">
+        <span class="choice-letter">A</span> <strong>Forest herbs & garlic.</strong> You forage wild rosemary, thyme, and garlic from the forest edge. A rustic, savory classic.
+      </button>
+      <button class="choice-btn" onclick="cookToppings('spicy')">
+        <span class="choice-letter">B</span> <strong>Spicy chili glaze.</strong> Mix together crushed chili peppers, honey, and citrus for a sweet-and-spicy glaze that caramelizes on the skin.
+      </button>
+      <button class="choice-btn" onclick="cookToppings('smoky')">
+        <span class="choice-letter">C</span> <strong>Smoky salt crust.</strong> Pack the pig in a thick crust of coarse salt, cracked pepper, and smoked paprika. Let it seal in all the juices.
+      </button>
+    </div>
+  `);
+}
+
+function cookToppings(topping) {
+  state.choices.push({ scene: 'cookTopping', choice: topping });
+  let toppingDesc = '';
+  let toppingName = '';
+  if (topping === 'herb') {
+    toppingDesc = 'The herbs crackle and release their oils as they hit the heat. The aroma of roasted garlic and wild rosemary fills the clearing. Several applicants turn to stare at your pig with envy.';
+    toppingName = 'Forest Herbs & Garlic';
+  } else if (topping === 'spicy') {
+    toppingDesc = 'The chili glaze bubbles and caramelizes, forming a glossy, amber-red coating. The sweet honey balances the kick of the peppers perfectly. The smell alone could win a cooking competition.';
+    toppingName = 'Spicy Chili Glaze';
+  } else {
+    toppingDesc = 'The salt crust hardens into a shell, sealing in every drop of moisture. When you crack it open later, steam erupts — the meat inside is impossibly tender and perfectly seasoned all the way through.';
+    toppingName = 'Smoky Salt Crust';
+  }
+
+  render(`
+    <div class="scene-art">✨</div>
+    <div class="scene-title">The Finishing Touch</div>
+    <div class="scene-text">${toppingDesc}</div>
+    <div class="scene-text">
+      <span class="gold">Seasoning: ${toppingName}</span>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"Wow, ${state.name}, that smells INCREDIBLE! I want to eat it!"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"Hey, save it for the examiner! ...But save me a piece too."</div>
+    </div>
+    <div class="scene-text">
+      Finally — the pig is done. You pull it off the heat, glistening and golden. Time to present it to Buhara.
+    </div>
+    <button class="btn btn-gold" onclick="sceneBuharaJudge()">Present Your Pig →</button>
+  `);
+}
+
+function sceneBuharaJudge() {
+  render(`
+    <div class="scene-art">🍖</div>
+    <div class="scene-title">Buhara's Judgment</div>
+    <div class="scene-text">
+      You carry your roasted Great Stamp to Buhara's judging station. The enormous man leans forward, his nostrils flaring. He takes the entire pig in his hands — which are big enough to hold it like a drumstick.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Buhara</div>
+      <div class="dialogue-text"><em>*takes one enormous bite*</em></div>
+    </div>
+    <div class="scene-text">
+      He chews. Slowly. Deliberately. The clearing goes silent. Then...
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Buhara</div>
+      <div class="dialogue-text">"<span class="gold">Pass!</span>" <em>*devours the entire rest of the pig in three bites*</em></div>
+    </div>
+    <div class="scene-text">
+      Relief floods through you. Buhara pats his belly and lets out a satisfied belch that echoes across the clearing. Your friends pass too — Gon, Killua, Kurapika, and Leorio all present acceptable pigs.
+      <br><br>
+      In fact, Buhara passes <span class="highlight">every single applicant</span> who managed to bring back a cooked pig. He's easy to please — as long as you actually caught one and cooked it.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Menchi</div>
+      <div class="dialogue-text">"Hmph. You passed <em>his</em> test. But you haven't passed <em>mine</em> yet. My challenge will be... different."</div>
+    </div>
+    <button class="btn" onclick="sceneMenchiSushi()">Menchi's Challenge →</button>
+  `);
+}
+
+// ══════════════════════════════════════════════
+//  MENCHI'S SUSHI CHALLENGE (EVERYONE FAILS)
+// ══════════════════════════════════════════════
+
+function sceneMenchiSushi() {
+  render(`
+    <div class="scene-art">🍣</div>
+    <div class="scene-title">Menchi's Challenge — Sushi</div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Menchi</div>
+      <div class="dialogue-text">"My challenge is simple. I want you to make me <span class="gold">sushi</span>."</div>
+    </div>
+    <div class="scene-text">
+      The clearing goes silent. Confused looks everywhere.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"...Sushi? What's sushi?"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Kurapika</div>
+      <div class="dialogue-text">"It's a traditional dish — rice combined with vinegar, usually topped with raw fish or other ingredients. But the preparation requires incredible precision."</div>
+    </div>
+    <div class="scene-text">
+      Applicants scramble to figure it out. Some try to copy others. Some just slap raw fish on a plate. One applicant accidentally reveals details about the dish, which only makes Menchi more critical.
+      <br><br>
+      You try your best. Everyone does. But dish after dish gets rejected.
+    </div>
+    <button class="btn" onclick="sceneMenchiFail()">Present your attempt →</button>
+  `);
+}
+
+function sceneMenchiFail() {
+  render(`
+    <div class="scene-art">❌</div>
+    <div class="scene-title">Rejected</div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Menchi</div>
+      <div class="dialogue-text"><em>*takes one look at your plate*</em> "No. The rice is wrong. The cut is sloppy. The presentation is an insult. <span class="danger">Fail.</span>"</div>
+    </div>
+    <div class="scene-text">
+      She's not just failing you — she's failing <span class="danger">everyone</span>. Every single applicant gets rejected. The sushi is never good enough. Menchi's standards are impossibly high.
+      <br><br>
+      Frustration boils over. Applicants start arguing, shouting, slamming their fists. The situation is about to get ugly.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Angry Applicant</div>
+      <div class="dialogue-text">"This is ridiculous! You're failing us all over FISH on RICE?! You're not fit to be an examiner!"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Menchi</div>
+      <div class="dialogue-text">"You don't understand the first thing about what it means to be a Gourmet Hunter. None of you—"</div>
+    </div>
+    <div class="scene-text">
+      Before things spiral out of control, a shadow falls over the clearing. Everyone looks up.
+      <br><br>
+      A <span class="gold">massive airship</span> descends from the sky, bearing the insignia of the Hunter Association.
+    </div>
+    <button class="btn btn-gold" onclick="sceneNetero()">Who's arriving? →</button>
+  `);
+}
+
+// ══════════════════════════════════════════════
+//  CHAIRMAN NETERO ARRIVES
+// ══════════════════════════════════════════════
+
+function sceneNetero() {
+  render(`
+    <div class="scene-art">🎈</div>
+    <div class="scene-title">The Chairman</div>
+    <div class="scene-text">
+      A hatch opens on the airship. A small, elderly man drops from the sky and lands on the ground with surprising grace. He's short, bald, with a long white beard and a playful grin. Despite his appearance, there's something about him that commands absolute respect.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">??? (Elderly Man)</div>
+      <div class="dialogue-text">"My, my... what a commotion."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"That's... <span class="gold">Chairman Netero</span>. The head of the entire Hunter Association. He's supposed to be one of the strongest humans alive."</div>
+    </div>
+    <div class="scene-text">
+      Netero speaks quietly with Menchi. You can't hear everything, but you catch fragments — Menchi admitting she was too harsh, Netero suggesting she give the applicants another chance, but with a task she can demonstrate herself.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Chairman Netero</div>
+      <div class="dialogue-text">"Menchi, you are a fine examiner — but perhaps a bit too passionate this time. I'll give you a chance to set things right. Come up with a new task — one you can demonstrate first."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Menchi</div>
+      <div class="dialogue-text"><em>*takes a deep breath*</em> "...You're right. I got carried away." <em>*turns to the applicants*</em> "Alright! New test. Everyone — get on the airship. We're going to <span class="gold">Split Mountain</span>."</div>
+    </div>
+    <button class="btn" onclick="sceneSplitMountain()">Board the Airship →</button>
+  `);
+}
+
+// ══════════════════════════════════════════════
+//  SPLIT MOUNTAIN — SPIDER EAGLE EGGS
+// ══════════════════════════════════════════════
+
+function sceneSplitMountain() {
+  render(`
+    <div class="scene-art">🏔️</div>
+    <div class="scene-title">Split Mountain</div>
+    <div class="scene-text">
+      The airship carries you high above the clouds. When it finally stops, you step out onto the edge of an incredible sight — a mountain that looks like it's been <span class="gold">cut perfectly in half</span> by a giant sword. A massive canyon splits it into two equal halves, dropping down into a dark abyss.
+      <br><br>
+      Deep below, you can hear the rushing of a powerful river. Strong winds blast upward from the canyon — warm, powerful updrafts that tug at your clothes.
+      <br><br>
+      And hanging between the canyon walls, suspended over the void... <span class="highlight">webs</span>. Enormous, glistening webs stretching from cliff to cliff. Nestled in each web are large, speckled eggs.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Menchi</div>
+      <div class="dialogue-text">"These are <span class="gold">Spider Eagle eggs</span>. Spider Eagles build their nests on webs deep inside this canyon to protect their eggs from predators. Your task is simple: <span class="highlight">jump down, grab an egg, and make it back alive</span>."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"JUMP?! Into THAT?! Are you out of your mind?!"</div>
+    </div>
+    <button class="btn" onclick="sceneMenchiDemo()">Watch Menchi's Demonstration →</button>
+  `);
+}
+
+function sceneMenchiDemo() {
+  render(`
+    <div class="scene-art">🦅</div>
+    <div class="scene-title">Menchi's Demonstration</div>
+    <div class="scene-text">
+      Without a moment's hesitation, Menchi walks to the cliff edge and <span class="gold">jumps</span>.
+      <br><br>
+      She plummets into the canyon, her body cutting through the wind. Just when it looks like she'll fall to her death, she grabs onto one of the webs. It stretches under her weight but holds. She snatches an egg, tucks it under her arm, and then — she lets go.
+      <br><br>
+      She falls again. But the powerful <span class="highlight">updraft</span> from the canyon catches her, launching her back up into the air like a leaf in the wind. She sails over the cliff edge and lands gracefully, egg in hand.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Menchi</div>
+      <div class="dialogue-text">"The updrafts from the canyon will carry you back up — but you have to <span class="highlight">trust the wind</span>. Grab an egg, let go of the web, and ride the current. That's all there is to it."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Menchi</div>
+      <div class="dialogue-text">"So — who's willing to jump? Or are you going to <span class="danger">quit</span>?"</div>
+    </div>
+    <div class="scene-text">
+      You stand at the edge of the canyon. The drop is terrifying. The wind howls below. The webs glisten far, far beneath you.
+      <br><br>
+      What do you do?
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="eggChoice('A')">
+        <span class="choice-letter">A</span> <strong>Jump immediately.</strong> Menchi did it — how hard can it be? Leap off the edge without overthinking it.
+      </button>
+      <button class="choice-btn" onclick="eggChoice('B')">
+        <span class="choice-letter">B</span> <strong>Wait and watch others jump first.</strong> See how they do it before you try. Learn from their mistakes.
+      </button>
+      <button class="choice-btn" onclick="eggChoice('C')">
+        <span class="choice-letter">C</span> <strong>Ask Gon for advice.</strong> He grew up climbing and swinging on Whale Island. He might know the best way to do this.
+      </button>
+    </div>
+  `);
+}
+
+function eggChoice(choice) {
+  state.choices.push({ scene: 'egg', choice });
+  if (choice === 'A') eggChoiceA();
+  else if (choice === 'B') eggChoiceB();
+  else eggChoiceC();
+}
+
+// ── Egg Option A: Jump immediately ──
+function eggChoiceA() {
+  render(`
+    <div class="scene-art">🪂</div>
+    <div class="scene-title">The Leap</div>
+    <div class="scene-text">
+      No hesitation. You take three steps back, sprint toward the edge, and <span class="highlight">jump</span>.
+      <br><br>
+      The world drops away. Wind screams past your ears. The canyon walls blur as you plummet downward. Your stomach rises into your throat. For a terrifying moment, there's nothing but falling.
+      <br><br>
+      Then you see the webs — rushing toward you fast. Too fast. You spread your arms and legs, trying to slow down, and slam into a web.
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="eggALanding('grab')">
+        <span class="choice-letter">A</span> <strong>Grab the web with both hands.</strong> Hold on tight and stabilize yourself.
+      </button>
+      <button class="choice-btn" onclick="eggALanding('egg')">
+        <span class="choice-letter">B</span> <strong>Grab an egg immediately.</strong> Snatch an egg as fast as you can before you lose your grip.
+      </button>
+      <button class="choice-btn" onclick="eggALanding('panic')">
+        <span class="choice-letter">C</span> <strong>Panic and flail.</strong> The web is sticky and you're terrified — thrash around trying to get free.
+      </button>
+    </div>
+  `);
+}
+
+function eggALanding(choice) {
+  if (choice === 'grab') {
+    render(`
+      <div class="scene-art">🕸️</div>
+      <div class="scene-title">Holding On</div>
+      <div class="scene-text">
+        You grab the web with both hands. It's incredibly sticky — your fingers sink into the silk threads and hold firm. The web bounces and sways, but you stabilize yourself.
+        <br><br>
+        Now that you're steady, you look around. An egg sits right next to you in the web, about an arm's length away. It's large, speckled, and warm to the touch.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"Got it!"</div>
+      </div>
+      <div class="scene-text">
+        You grab the egg and tuck it carefully against your chest. Now comes the hard part — <span class="highlight">getting back up</span>. You remember what Menchi said: trust the updraft.
+        <br><br>
+        You take a deep breath... and <span class="highlight">let go</span>.
+      </div>
+      <button class="btn" onclick="eggUpdraft()">Ride the Updraft →</button>
+    `);
+  } else if (choice === 'egg') {
+    render(`
+      <div class="scene-art">🥚</div>
+      <div class="scene-title">Quick Hands</div>
+      <div class="scene-text">
+        The moment you hit the web, your hand shoots out and snatches the nearest egg. You've got it — but you're bouncing wildly, the web swinging you back and forth.
+        <br><br>
+        Your grip starts slipping. The sticky silk is strong, but you only grabbed on with one hand while the other clutches the egg. You're sliding...
+      </div>
+      <div class="choices">
+        <button class="choice-btn" onclick="eggASlip('hold')">
+          <span class="choice-letter">A</span> <strong>Hold the egg and let go.</strong> Trust the updraft now — don't wait for a better moment.
+        </button>
+        <button class="choice-btn" onclick="eggASlip('switch')">
+          <span class="choice-letter">B</span> <strong>Switch hands.</strong> Tuck the egg in your shirt and grab the web with both hands to stabilize.
+        </button>
+      </div>
+    `);
+  } else {
+    render(`
+      <div class="scene-art">😱</div>
+      <div class="scene-title">Panic</div>
+      <div class="scene-text">
+        The web tangles around you as you thrash. The sticky silk clings to your arms, legs, face — the more you struggle, the more trapped you become. Your breathing quickens. The canyon yawns below you.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Killua (from above)</div>
+        <div class="dialogue-text">"Stop moving! You're making it worse! Calm down and grab an egg!"</div>
+      </div>
+      <div class="scene-text">
+        Killua's voice cuts through the panic. You force yourself to stop. Breathe. An egg is right next to your head.
+        <br><br>
+        You carefully free one arm, grab the egg, and tuck it into your shirt. Then you remember — the updraft. You rip yourself free from the web and let yourself fall.
+      </div>
+      <button class="btn" onclick="eggUpdraft()">Ride the Updraft →</button>
+    `);
+    setTimeout(() => takeDamage(10), 500);
+  }
+}
+
+function eggASlip(choice) {
+  if (choice === 'hold') {
+    render(`
+      <div class="scene-art">🌬️</div>
+      <div class="scene-title">Letting Go</div>
+      <div class="scene-text">
+        No time to think. You clutch the egg to your chest and release the web. You fall — but only for a second.
+        <br><br>
+        The warm updraft catches you like a giant hand, pushing you upward. You rise through the canyon, egg safe in your arms.
+      </div>
+      <button class="btn btn-gold" onclick="eggUpdraft()">Ride the Updraft →</button>
+    `);
+  } else {
+    render(`
+      <div class="scene-art">🕸️</div>
+      <div class="scene-title">Quick Thinking</div>
+      <div class="scene-text">
+        You stuff the egg inside your shirt and grab the web with both hands. Steady now. Safe. The egg presses warm against your chest.
+        <br><br>
+        Now — time to ride the wind. You position yourself, take a breath, and let go of the web.
+      </div>
+      <button class="btn btn-gold" onclick="eggUpdraft()">Ride the Updraft →</button>
+    `);
+  }
+}
+
+// ── Egg Option B: Watch others first ──
+function eggChoiceB() {
+  render(`
+    <div class="scene-art">👀</div>
+    <div class="scene-title">Studying the Jump</div>
+    <div class="scene-text">
+      You step back from the edge and watch as the first wave of applicants jump. Some do well — they fall, catch the web, grab an egg, and ride the updraft back. Others... don't do so well. A few miss the webs entirely and have to be rescued by the updraft alone, coming back empty-handed.
+      <br><br>
+      You notice a pattern: the applicants who <span class="highlight">jump straight down</span> hit the webs cleanly. The ones who jump at an angle miss or bounce off.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"I'm going! Come on, ${state.name}, jump with me!"</div>
+    </div>
+    <div class="scene-text">
+      Gon leaps without a care in the world. Killua follows, yawning. You've seen enough — you know how to do this.
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="eggBJump('confident')">
+        <span class="choice-letter">A</span> <strong>Jump with confidence.</strong> You know what to do. Straight down, grab the web, snatch the egg.
+      </button>
+      <button class="choice-btn" onclick="eggBJump('careful')">
+        <span class="choice-letter">B</span> <strong>Jump carefully.</strong> Ease off the edge feet-first instead of diving, to control your descent.
+      </button>
+      <button class="choice-btn" onclick="eggBJump('refuse')">
+        <span class="choice-letter">C</span> <strong>Refuse to jump.</strong> You've seen people almost die down there. It's not worth it.
+      </button>
+    </div>
+  `);
+}
+
+function eggBJump(choice) {
+  if (choice === 'confident') {
+    render(`
+      <div class="scene-art">🎯</div>
+      <div class="scene-title">A Perfect Dive</div>
+      <div class="scene-text">
+        Your observation paid off. You jump straight down, body streamlined like an arrow. You cut through the air and land perfectly in the center of a web. The silk cushions your fall like a trampoline.
+        <br><br>
+        An egg sits right in front of you, practically gift-wrapped. You grab it, tuck it against your chest, and let go.
+        <br><br>
+        The updraft carries you smoothly back to the top. <span class="highlight">Flawless execution.</span>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Killua</div>
+        <div class="dialogue-text">"Not bad. Waiting and watching actually paid off for once."</div>
+      </div>
+      <button class="btn btn-gold" onclick="eggUpdraft()">Land at the Top →</button>
+    `);
+  } else if (choice === 'careful') {
+    render(`
+      <div class="scene-art">🧗</div>
+      <div class="scene-title">A Controlled Descent</div>
+      <div class="scene-text">
+        You lower yourself off the edge feet-first, using the canyon wall to slow yourself. It's slower, less graceful, but safe. You slide down the rock face until you reach a web, stepping onto it gently.
+        <br><br>
+        The web holds your weight perfectly. You walk carefully across it — like a tightrope — and pick up an egg from the center of the nest.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Gon (from below, hanging upside down on a web)</div>
+        <div class="dialogue-text">"Hey ${state.name}! Isn't this fun?!"</div>
+      </div>
+      <div class="scene-text">
+        You shake your head and smile. You step off the web and let the updraft carry you back to the top. Safe and sound with an egg.
+      </div>
+      <button class="btn btn-gold" onclick="eggUpdraft()">Ride the Updraft →</button>
+    `);
+  } else {
+    render(`
+      <div class="scene-art">🚫</div>
+      <div class="scene-title">Refusing to Jump</div>
+      <div class="scene-text">
+        You step back from the edge. No way. You've seen what happens to people who slip, who miss the webs. It's too dangerous.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Gon (returning with an egg)</div>
+        <div class="dialogue-text">"${state.name}? You didn't jump? Come on — it's actually really fun once you let go! I believe in you!"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Killua</div>
+        <div class="dialogue-text">"If you don't jump, you fail. Simple as that. Are you really going to let a cliff beat you after everything we've survived?"</div>
+      </div>
+      <div class="choices">
+        <button class="choice-btn" onclick="eggBJump('confident')">
+          <span class="choice-letter">A</span> <strong>They're right. Jump!</strong> Your friends believe in you. Take the leap.
+        </button>
+        <button class="choice-btn" onclick="eggRefuseFinal()">
+          <span class="choice-letter">B</span> <strong>Still refuse.</strong> You can't do it. Give up on the exam.
+        </button>
+      </div>
+    `);
+  }
+}
+
+function eggRefuseFinal() {
+  render(`
+    <div class="scene-art">🏳️</div>
+    <div class="scene-title">Giving Up</div>
+    <div class="scene-text">
+      You step away from the edge. Your legs won't move. The fear is too strong.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"${state.name}..."</div>
+    </div>
+    <div class="scene-text">
+      You watch as your friends boil their eggs and celebrate. Menchi passes everyone who brought back an egg. But you don't have one.
+      <br><br>
+      <span class="danger">You failed Phase 2.</span> The airship leaves without you.
+    </div>
+  `);
+  setTimeout(() => gameOver("You couldn't take the leap. A Hunter must be brave enough to face the unknown."), 2500);
+}
+
+// ── Egg Option C: Ask Gon for Advice ──
+function eggChoiceC() {
+  render(`
+    <div class="scene-art">💬</div>
+    <div class="scene-title">Gon's Wisdom</div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">${state.name}</div>
+      <div class="dialogue-text">"Gon — you grew up climbing trees and swinging over rivers on Whale Island, right? What's the best way to do this?"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"Hmm... when I used to jump off cliffs back home, the trick was to <span class="highlight">not fight the fall</span>. Just relax your body and let gravity do the work. When you hit the web, grab on with both hands right away — don't reach for the egg until you're stable."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"And don't look down. That's when people freeze up."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"Oh! And when you ride the updraft back up — spread your arms wide like a bird! It'll catch you better. Ready? Let's jump together!"</div>
+    </div>
+    <div class="scene-text">
+      Armed with Gon's advice, you feel calmer. You, Gon, and Killua line up at the edge.
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="eggCJump('together')">
+        <span class="choice-letter">A</span> <strong>Jump together on three.</strong> "1... 2... 3!" Leap alongside your friends.
+      </button>
+      <button class="choice-btn" onclick="eggCJump('after')">
+        <span class="choice-letter">B</span> <strong>Let them jump first, then follow.</strong> Watch Gon do it once, then copy him exactly.
+      </button>
+    </div>
+  `);
+}
+
+function eggCJump(choice) {
+  if (choice === 'together') {
+    render(`
+      <div class="scene-art">🕊️🕊️🕊️</div>
+      <div class="scene-title">Together</div>
+      <div class="scene-text">
+        "1... 2... 3!"
+        <br><br>
+        You, Gon, and Killua leap off the cliff at the same moment. For one breathtaking second, the three of you are suspended in the air side by side — falling together.
+        <br><br>
+        Gon laughs. Killua grins. And you? You're <span class="highlight">flying</span>.
+        <br><br>
+        You relax your body just like Gon said. The web rushes up to meet you. You land cleanly, grab on with both hands, steady yourself, and pluck an egg from the silk.
+        <br><br>
+        Then you let go and spread your arms wide. The updraft catches you perfectly, launching you back into the sky.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Gon</div>
+        <div class="dialogue-text">"THAT WAS AMAZING! Let's do it again!!"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Killua</div>
+        <div class="dialogue-text">"...Absolutely not."</div>
+      </div>
+      <button class="btn btn-gold" onclick="eggUpdraft()">Land at the Top →</button>
+    `);
+  } else {
+    render(`
+      <div class="scene-art">👀</div>
+      <div class="scene-title">Learning by Example</div>
+      <div class="scene-text">
+        Gon jumps first, whooping with joy. You watch carefully: body relaxed, arms out, grabs the web, takes the egg, lets go, rides the wind up. Perfect.
+        <br><br>
+        Your turn. You step to the edge, take a deep breath, and jump. You copy Gon's technique exactly — relax, fall, grab, take, release, fly.
+        <br><br>
+        It works beautifully. The updraft catches you and lifts you back to the top.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Gon</div>
+        <div class="dialogue-text">"See? I told you! Wasn't that great?"</div>
+      </div>
+      <button class="btn btn-gold" onclick="eggUpdraft()">You Made It →</button>
+    `);
+  }
+}
+
+// ══════════════════════════════════════════════
+//  EGG UPDRAFT → BOILING → PHASE 2 COMPLETE
+// ══════════════════════════════════════════════
+
+function eggUpdraft() {
+  render(`
+    <div class="scene-art">🥚🔥</div>
+    <div class="scene-title">Boiling the Egg</div>
+    <div class="scene-text">
+      You land safely at the top of Split Mountain, Spider Eagle egg in hand. Menchi has set up pots of boiling water along the cliff edge. All you have to do now is boil your egg.
+      <br><br>
+      You lower the egg into the bubbling water and wait. When you pull it out and crack it open...
+      <br><br>
+      The inside is unlike any egg you've ever seen. The yolk is a <span class="gold">rich, deep gold</span>, almost glowing. Steam rises from it carrying the most incredible aroma.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Menchi</div>
+      <div class="dialogue-text">"Go ahead. Taste it."</div>
+    </div>
+    <button class="btn btn-gold" onclick="eggTaste()">Take a Bite →</button>
+  `);
+}
+
+function eggTaste() {
+  render(`
+    <div class="scene-art">✨</div>
+    <div class="scene-title">A Taste of Heaven</div>
+    <div class="scene-text">
+      You take a bite. And your eyes go wide.
+      <br><br>
+      It's the most <span class="gold">delicious thing you have ever tasted</span>. Rich, creamy, bursting with flavor that you can't even describe. It's like sunshine and butter and something completely new all at once. The taste fills your entire body with warmth.
+      <br><br>
+      Every applicant around you has the same reaction — stunned silence, then pure joy. Even Killua, who never shows emotion, closes his eyes and savors it.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"This is... incredible! I've never tasted anything like this!"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"I take back everything bad I ever said about this exam phase."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Menchi</div>
+      <div class="dialogue-text">"Now you understand. <span class="gold">This</span> is what it means to be a Gourmet Hunter — the joy of discovering something truly delicious. Something worth risking your life for."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Menchi</div>
+      <div class="dialogue-text">"Everyone who brought back an egg... <span class="gold">you pass.</span>"</div>
+    </div>
+    ${state.hp < state.maxHp ? `
+    <div class="scene-text">
+      The Spider Eagle egg fills you with energy. You feel stronger, refreshed — like the egg itself is healing you from the inside.
+      <br><br>
+      <span class="highlight">Spider Eagle Egg restored +15 HP!</span>
+    </div>` : ''}
+    <button class="btn btn-gold" onclick="scenePhase2Complete()">Phase 2 Complete →</button>
+  `);
+  if (state.hp < state.maxHp) { heal(15); addItem('🥚 Spider Eagle Egg'); }
+}
+
+function scenePhase2Complete() {
+  render(`
+    <div class="scene-art">🏆</div>
+    <div class="scene-title">Phase 2 — Complete</div>
+    <div class="scene-text">
+      The airship lifts off from Split Mountain, carrying the surviving applicants toward the next phase. You lean against the railing, watching the mountain shrink below you. The taste of the Spider Eagle egg still lingers on your tongue.
+      <br><br>
+      42 applicants remain. Your group is intact.
+      ${state.hisokaWhisper ? `<br><br><span class="purple">In the corner of the airship, Hisoka shuffles his cards silently. He glances at Gon. You still don't know what he whispered...</span>` : ''}
+    </div>
     <div class="character-row">
       <div class="character-card"><div class="char-emoji">⭐</div><div class="char-name">${state.name}</div><div class="char-role">HP: ${state.hp}/${state.maxHp}</div></div>
       <div class="character-card"><div class="char-emoji">🧑‍🎣</div><div class="char-name">Gon</div><div class="char-role">Ally</div></div>
@@ -1517,15 +2684,821 @@ function sceneWetlandsSurvive() {
       <div class="character-card"><div class="char-emoji">🔴</div><div class="char-name">Kurapika</div><div class="char-role">Ally</div></div>
     </div>
     <div class="scene-text" style="text-align:center; margin-top: 20px;">
-      <span class="gold" style="font-size: 20px; font-family: 'Cinzel', serif;">— End of Phase 1 Prototype —</span>
+    <button class="btn btn-gold" onclick="sceneTrickTowerIntro()">Proceed to Phase 3 →</button>
+  `);
+}
+
+// ══════════════════════════════════════════════
+//  PHASE 3: TRICK TOWER
+// ══════════════════════════════════════════════
+
+function sceneTrickTowerIntro() {
+  state.phase = 'Phase 3';
+  updateHud();
+  render(`
+    <div class="scene-art">🗼</div>
+    <div class="scene-title">Phase 3 — Trick Tower</div>
+    <div class="scene-text">
+      The airship descends toward an enormous stone tower rising from the earth like a pillar holding up the sky. <span class="gold">Trick Tower</span> — a massive structure that reaches hundreds of meters into the air. You land on the rooftop along with the remaining applicants.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Lippo (Phase 3 Examiner — via Speaker)</div>
+      <div class="dialogue-text">"Welcome to Phase 3. I am <span class="gold">Lippo</span>, your examiner. The goal is simple: reach the bottom of this tower alive. You have <span class="highlight">72 hours</span>. How you get down is up to you."</div>
+    </div>
+    <div class="scene-text">
+      You look around the rooftop. There are no stairs, no ladders, no ropes. Just flat stone. But some applicants are disappearing — you watch as one steps on a hidden trapdoor and drops through the floor.
       <br><br>
-      <span style="color: rgba(255,255,255,0.5);">Phase 2 continues in the next update...</span>
+      The tower is riddled with <span class="highlight">hidden passages</span>. You need to find one.
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="towerEntry('search')">
+        <span class="choice-letter">A</span> <strong>Search carefully.</strong> Walk around and tap the floor tiles, looking for trapdoors.
+      </button>
+      <button class="choice-btn" onclick="towerEntry('follow')">
+        <span class="choice-letter">B</span> <strong>Follow your friends.</strong> Stick with Gon, Killua, Kurapika, and Leorio and find a door together.
+      </button>
+      <button class="choice-btn" onclick="towerEntry('jump')">
+        <span class="choice-letter">C</span> <strong>Jump on every tile.</strong> Start stomping around — you'll find a trapdoor eventually.
+      </button>
+    </div>
+  `);
+}
+
+function towerEntry(choice) {
+  state.choices.push({ scene: 'towerEntry', choice });
+  if (choice === 'search') {
+    render(`
+      <div class="scene-art">🔍</div>
+      <div class="scene-title">Careful Search</div>
+      <div class="scene-text">
+        You methodically tap tiles with your foot. Most are solid stone. But then — one tile shifts slightly under your weight. You call your friends over.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"Hey, everyone! I found one! It's big enough for all five of us!"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text">"Nice work! Let's go before someone else takes it!"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Gon</div>
+        <div class="dialogue-text">"Good find, Leorio — I mean, good find ${state.name}!"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text">"...Did Gon almost call me by my actual name correctly for once?"</div>
+      </div>
+      <button class="btn" onclick="towerDrop()">Drop In →</button>
+    `);
+  } else if (choice === 'follow') {
+    render(`
+      <div class="scene-art">👥</div>
+      <div class="scene-title">Sticking Together</div>
+      <div class="scene-text">
+        You huddle with your group. Gon crouches down and starts sniffing the ground — literally sniffing it.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Killua</div>
+        <div class="dialogue-text">"What are you doing?"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Gon</div>
+        <div class="dialogue-text">"There's airflow coming from this tile! That means there's an opening below!"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text">"This kid's nose is something else..."</div>
+      </div>
+      <div class="scene-text">
+        Gon's right. The five of you gather on the tile and it drops open, sending you all plunging into the tower together.
+      </div>
+      <button class="btn" onclick="towerDrop()">Drop In →</button>
+    `);
+  } else {
+    render(`
+      <div class="scene-art">🦶</div>
+      <div class="scene-title">Stomping Around</div>
+      <div class="scene-text">
+        You start jumping on tiles like a maniac. Other applicants stare at you. Killua face-palms.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Killua</div>
+        <div class="dialogue-text">"You look ridiculous."</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text">"At least they're trying! More than I can say for—"</div>
+      </div>
+      <div class="scene-text">
+        Before Leorio finishes his sentence, you stomp on a tile and ALL FIVE of you drop through the floor at once.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio (falling)</div>
+        <div class="dialogue-text">"AAAAAHHHH!!"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Gon (falling)</div>
+        <div class="dialogue-text">"WHEEEE!!"</div>
+      </div>
+      <button class="btn" onclick="towerDrop()">Land Below →</button>
+    `);
+    setTimeout(() => takeDamage(5), 500);
+  }
+}
+
+// ── Inside the Tower — Majority Rules ──
+function towerDrop() {
+  render(`
+    <div class="scene-art">⏱️</div>
+    <div class="scene-title">The Path of Majority Rules</div>
+    <div class="scene-text">
+      You land in a dimly lit room deep inside the tower. On the wall, a sign reads:
+      <br><br>
+      <span class="gold" style="font-size: 20px; font-family: 'Cinzel', serif;">"THE PATH OF MAJORITY RULES"</span>
+      <br><br>
+      Below the sign are five wristwatch-like devices. A voice crackles over a speaker.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Lippo (via Speaker)</div>
+      <div class="dialogue-text">"Each of you must put on a watch. From here on, every decision will be made by <span class="highlight">majority vote</span>. Press O for yes, X for no. The majority wins. No exceptions."</div>
+    </div>
+    <div class="scene-text">
+      You each strap on a watch. The timer reads <span class="danger">72:00:00</span> and begins counting down.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Kurapika</div>
+      <div class="dialogue-text">"Majority rules... that means even if one of us disagrees, we have to follow the group's decision. We need to work together."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"As long as everyone respects the opinion of their elders. Which is me. <span class="gold">Mr.</span> Leorio."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"Nobody voted for that, Leorio."</div>
+    </div>
+    <button class="btn" onclick="towerFirstVote()">Continue Deeper →</button>
+  `);
+}
+
+function towerFirstVote() {
+  render(`
+    <div class="scene-art">🚪</div>
+    <div class="scene-title">First Vote — Which Way?</div>
+    <div class="scene-text">
+      You reach a fork in the path. Two doors stand before you. A sign reads: "Vote now. Left or Right."
+      <br><br>
+      Through the left door, you hear... nothing. Silence. Through the right door, you hear faint echoes of something mechanical — gears turning, chains rattling.
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="towerVote1('left')">
+        <span class="choice-letter">A</span> <strong>Vote Left.</strong> Silence is probably safer. No noise, no danger.
+      </button>
+      <button class="choice-btn" onclick="towerVote1('right')">
+        <span class="choice-letter">B</span> <strong>Vote Right.</strong> Mechanical sounds might mean the path is being used — which means it leads somewhere.
+      </button>
+    </div>
+  `);
+}
+
+function towerVote1(choice) {
+  state.choices.push({ scene: 'towerVote', choice });
+  // Both paths lead to the prisoner arena — the vote is about the experience
+  if (choice === 'left') {
+    render(`
+      <div class="scene-art">🗳️</div>
+      <div class="scene-title">The Vote</div>
+      <div class="scene-text">
+        You press O for Left. The watches buzz.
+        <br><br>
+        <span class="highlight">Results: Left — 3, Right — 2</span>
+        <br><br>
+        Gon and you voted left. Killua voted left out of boredom. Kurapika and Leorio voted right.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text">"Are you kidding me?! The right path clearly—"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Kurapika</div>
+        <div class="dialogue-text">"Majority rules, Leorio."</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text">"It's MR. — oh, forget it. Let's just go."</div>
+      </div>
+      <button class="btn" onclick="towerArena()">Enter the Left Path →</button>
+    `);
+  } else {
+    render(`
+      <div class="scene-art">🗳️</div>
+      <div class="scene-title">The Vote</div>
+      <div class="scene-text">
+        You press O for Right. The watches buzz.
+        <br><br>
+        <span class="highlight">Results: Right — 3, Left — 2</span>
+        <br><br>
+        You, Kurapika, and Leorio voted right. Gon and Killua voted left.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Killua</div>
+        <div class="dialogue-text">"Eh, whatever. Both paths probably lead to trouble anyway."</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text">"HA! The majority has spoken! Mr. Leorio's instincts win again!"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Killua</div>
+        <div class="dialogue-text">"You only won because ${state.name} agreed with you, Leorio."</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text">"MISTER!"</div>
+      </div>
+      <button class="btn" onclick="towerArena()">Enter the Right Path →</button>
+    `);
+  }
+}
+
+// ── Prisoner Battle Arena ──
+function towerArena() {
+  render(`
+    <div class="scene-art">⚔️</div>
+    <div class="scene-title">The Arena</div>
+    <div class="scene-text">
+      The path leads to a massive underground arena. Stone walls rise on all sides. On the far end, five figures stand behind iron bars — <span class="danger">prisoners</span>. They're chained, scarred, and dangerous.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Lippo (via Speaker)</div>
+      <div class="dialogue-text">"To proceed, you must defeat these prisoners in one-on-one matches. Best of five — win three matches and you pass. The prisoner must admit defeat for a win to count. Choose your order carefully."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Lippo</div>
+      <div class="dialogue-text">"Oh — and for every <span class="danger">hour</span> the prisoners delay you, they get a year off their sentences. So they're very... <span class="danger">motivated</span>."</div>
+    </div>
+    <div class="scene-text">
+      The five prisoners step forward. They range from a wiry, grinning man to an absolutely massive brute whose hands are the size of your head. This won't be easy.
+      <br><br>
+      Who should go first?
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="towerMatchOrder('volunteer')">
+        <span class="choice-letter">A</span> <strong>Volunteer yourself.</strong> "I'll go first! Let me set the tone for our team!"
+      </button>
+      <button class="choice-btn" onclick="towerMatchOrder('letgon')">
+        <span class="choice-letter">B</span> <strong>Let Gon go first.</strong> He's brave and unpredictable — a good opener.
+      </button>
+      <button class="choice-btn" onclick="towerMatchOrder('strategy')">
+        <span class="choice-letter">C</span> <strong>Discuss strategy first.</strong> Talk with the group about who should fight and in what order.
+      </button>
+    </div>
+  `);
+}
+
+function towerMatchOrder(choice) {
+  state.choices.push({ scene: 'towerOrder', choice });
+  if (choice === 'volunteer') {
+    render(`
+      <div class="scene-art">💪</div>
+      <div class="scene-title">Stepping Up</div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"I'll go first. I've been following everyone else's lead this whole exam — it's time I step up."</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Gon</div>
+        <div class="dialogue-text">"Go for it, ${state.name}! We believe in you!"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text">"Be careful. These guys are hardened criminals."</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Killua</div>
+        <div class="dialogue-text">"Good advice, Leorio."</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text">"<span class="gold">MR.</span> LEO—you know what, never mind, just focus on the fight!"</div>
+      </div>
+      <div class="scene-text">
+        The first prisoner steps forward — a wiry man with a cunning grin. He doesn't look strong, but his eyes are calculating.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Prisoner #1 (Sedokan)</div>
+        <div class="dialogue-text">"I don't want to fight with fists. Let me propose a <span class="gold">gamble</span> instead. A contest of <span class="highlight">candles</span>."</div>
+      </div>
+      <button class="btn" onclick="towerCandleMatch()">The Candle Match →</button>
+    `);
+  } else if (choice === 'letgon') {
+    render(`
+      <div class="scene-art">🧑‍🎣</div>
+      <div class="scene-title">Gon Steps Up</div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"Gon, you should go first. You've got the best instincts out of all of us."</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Gon</div>
+        <div class="dialogue-text">"Okay! I'll do my best!"</div>
+      </div>
+      <div class="scene-text">
+        The first prisoner steps forward with a cunning grin and proposes a contest of candles instead of a fist fight. Gon accepts without hesitation.
+        <br><br>
+        They each choose a candle to light. Whoever's candle burns out first loses. The prisoner picks a long candle. Gon picks a short one — everyone gasps, thinking he made a mistake.
+        <br><br>
+        But the prisoner's candle was rigged to burn fast. Gon's short candle, while small, burns slowly and steadily. Gon shields his flame from the wind, calm and focused, and wins.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Gon</div>
+        <div class="dialogue-text">"I could tell from the smell. That long candle had oil mixed in — it was designed to burn fast!"</div>
+      </div>
+      <div class="scene-text"><span class="highlight">Match 1: WIN (Gon)</span> — Score: Applicants 1, Prisoners 0</div>
+      <button class="btn" onclick="towerMatchTwo()">Next Match →</button>
+    `);
+  } else {
+    render(`
+      <div class="scene-art">🤔</div>
+      <div class="scene-title">Team Strategy</div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"Hold on — let's think about this. We should figure out who's best for what."</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Kurapika</div>
+        <div class="dialogue-text">"Agreed. We don't know what kind of challenges the prisoners will propose. We should stay flexible."</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Killua</div>
+        <div class="dialogue-text">"I'll take whoever looks the most dangerous. Let the others warm up first."</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text">"Fine, I'll go whenever. Mr. Leorio doesn't back down from anyone."</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Gon</div>
+        <div class="dialogue-text">"I'll go first! I'm ready!"</div>
+      </div>
+      <div class="scene-text">
+        The group agrees: Gon first, then see what happens. Gon steps forward and the first prisoner proposes a candle challenge.
+        <br><br>
+        Gon wins by noticing the prisoner's candle was rigged with oil to burn faster. His keen senses saw right through the trick.
+      </div>
+      <div class="scene-text"><span class="highlight">Match 1: WIN (Gon)</span> — Score: Applicants 1, Prisoners 0</div>
+      <button class="btn" onclick="towerMatchTwo()">Next Match →</button>
+    `);
+  }
+}
+
+// ── Candle Match (if player volunteered) ──
+function towerCandleMatch() {
+  render(`
+    <div class="scene-art">🕯️</div>
+    <div class="scene-title">The Candle Gamble</div>
+    <div class="scene-text">
+      Sedokan sets up two rows of candles — some long, some short. The rules: you each pick a candle. Light them at the same time. Whoever's candle burns out first <span class="danger">loses</span>.
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="candleChoice('long')">
+        <span class="choice-letter">A</span> <strong>Pick the longest candle.</strong> Longer candle = more wax = burns longer. Simple logic.
+      </button>
+      <button class="choice-btn" onclick="candleChoice('short')">
+        <span class="choice-letter">B</span> <strong>Pick a short candle.</strong> Something about the long candles feels off. Trust your gut.
+      </button>
+      <button class="choice-btn" onclick="candleChoice('smell')">
+        <span class="choice-letter">C</span> <strong>Smell the candles first.</strong> Check them before choosing — there might be a trick.
+      </button>
+    </div>
+  `);
+}
+
+function candleChoice(choice) {
+  if (choice === 'long') {
+    render(`
+      <div class="scene-art">🕯️💨</div>
+      <div class="scene-title">The Trick</div>
+      <div class="scene-text">
+        You grab the longest candle and light it confidently. Sedokan picks a shorter one with a smirk.
+        <br><br>
+        At first, everything seems fine. But then your candle starts burning <span class="danger">fast</span>. Way too fast. The wax melts like ice cream in the sun. Within minutes, your tall candle is a puddle.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Sedokan</div>
+        <div class="dialogue-text">"The long candles were soaked in oil. They burn five times faster. Too bad."</div>
+      </div>
+      <div class="scene-text">
+        <span class="danger">Match 1: LOSS</span> — Score: Applicants 0, Prisoners 1
+        <br><br>
+        You walk back to your team, frustrated. But it's only one loss — there are four matches left.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Gon</div>
+        <div class="dialogue-text">"Don't worry, ${state.name}! I could smell the oil on those candles. We'll win the next one!"</div>
+      </div>
+      <button class="btn" onclick="towerMatchTwo()">Next Match →</button>
+    `);
+  } else if (choice === 'short') {
+    render(`
+      <div class="scene-art">🕯️✨</div>
+      <div class="scene-title">Trusting Your Gut</div>
+      <div class="scene-text">
+        Something about the long candles doesn't feel right. You grab a short one instead. Sedokan's smirk falters for just a second.
+        <br><br>
+        Both candles are lit. Sedokan's long candle burns <span class="danger">fast</span> — way too fast. It was soaked in oil! Meanwhile, your small candle burns slowly and steadily.
+        <br><br>
+        Sedokan panics, trying to shield his candle, but it melts into nothing. Yours is still burning strong.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Sedokan</div>
+        <div class="dialogue-text">"How did you...?!"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"Something about those long candles didn't feel right."</div>
+      </div>
+      <div class="scene-text"><span class="highlight">Match 1: WIN (${state.name})</span> — Score: Applicants 1, Prisoners 0</div>
+      <button class="btn" onclick="towerMatchTwo()">Next Match →</button>
+    `);
+  } else {
+    render(`
+      <div class="scene-art">👃🕯️</div>
+      <div class="scene-title">A Keen Nose</div>
+      <div class="scene-text">
+        You lean in and sniff the candles. The long ones have a faint, sharp smell — almost chemical. <span class="highlight">Oil</span>. They've been treated to burn faster.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"Nice try. These long candles are soaked in oil. I'll take a short one."</div>
+      </div>
+      <div class="scene-text">
+        Sedokan's face goes white. You pick a short candle, light it, and watch as his rigged long candle burns down in minutes while yours barely shrinks.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Killua</div>
+        <div class="dialogue-text">"Spending time around Gon is rubbing off on you."</div>
+      </div>
+      <div class="scene-text"><span class="highlight">Match 1: WIN (${state.name})</span> — Score: Applicants 1, Prisoners 0</div>
+      <button class="btn" onclick="towerMatchTwo()">Next Match →</button>
+    `);
+  }
+}
+
+// ── Match 2: Kurapika vs Majtani ──
+function towerMatchTwo() {
+  render(`
+    <div class="scene-art">🔴</div>
+    <div class="scene-title">Match 2 — Kurapika vs. Majtani</div>
+    <div class="scene-text">
+      Kurapika steps forward for the second match. His opponent is <span class="danger">Majtani</span> — a huge, muscular man covered in tattoos, with a fake spider tattoo on his back meant to intimidate.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Majtani</div>
+      <div class="dialogue-text">"See this tattoo? I'm a member of the <span class="danger">Phantom Troupe</span>! The most dangerous thieves in the world! You should surrender now!"</div>
+    </div>
+    <div class="scene-text">
+      Kurapika's eyes flash <span class="danger">scarlet red</span>. The Phantom Troupe murdered his entire clan. But he can tell immediately...
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Kurapika</div>
+      <div class="dialogue-text">"That tattoo is fake. The real Phantom Troupe spider has a number inside it. Yours is blank. You're nothing but a fraud."</div>
+    </div>
+    <div class="scene-text">
+      Kurapika unleashes a single devastating punch. Majtani crashes to the ground, unconscious. But there's a problem — he can't admit defeat if he's knocked out.
+      <br><br>
+      The group has to wait for Majtani to wake up. Hours tick away on your watches.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"We're wasting time! Just kick him until he wakes up!"</div>
+    </div>
+    <div class="scene-text">
+      Eventually Majtani stirs, sees Kurapika's scarlet eyes staring down at him, and immediately surrenders.
+      <br><br>
+      <span class="highlight">Match 2: WIN (Kurapika)</span> — Score: Applicants 2, Prisoners 1 (or 0)
+    </div>
+    <button class="btn" onclick="towerMatchThree()">Next Match →</button>
+  `);
+}
+
+// ── Match 3: Leorio's Bet ──
+function towerMatchThree() {
+  render(`
+    <div class="scene-art">🎰</div>
+    <div class="scene-title">Match 3 — Leorio vs. Leroute</div>
+    <div class="scene-text">
+      Leorio steps up for the third match. His opponent is <span class="gold">Leroute</span> — a young woman who doesn't look dangerous at all. She smiles sweetly.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leroute</div>
+      <div class="dialogue-text">"I don't want to fight either. Let's play a <span class="gold">betting game</span> instead. We'll take turns proposing bets. If you run out of hours on your timer, you lose."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"A betting game? You're on! Nobody outsmarts Mr. Leorio!"</div>
+    </div>
+    <div class="scene-text">
+      Leroute is cunning. She tricks Leorio into wagering <span class="danger">hours</span> of their precious time on seemingly simple bets — but she twists the rules each time. Leorio's confidence becomes his weakness as he keeps betting bigger to recover his losses.
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="leorioBet('warn')">
+        <span class="choice-letter">A</span> <strong>Try to warn Leorio.</strong> "Leorio, stop! She's tricking you into losing time!"
+      </button>
+      <button class="choice-btn" onclick="leorioBet('trust')">
+        <span class="choice-letter">B</span> <strong>Trust Leorio.</strong> He got into the exam for a reason. Let him handle it.
+      </button>
+      <button class="choice-btn" onclick="leorioBet('vote')">
+        <span class="choice-letter">C</span> <strong>Call a majority vote.</strong> Use the watches to vote on whether Leorio should keep betting.
+      </button>
+    </div>
+  `);
+}
+
+function leorioBet(choice) {
+  state.choices.push({ scene: 'leorioBet', choice });
+  if (choice === 'warn') {
+    render(`
+      <div class="scene-art">📢</div>
+      <div class="scene-title">A Warning</div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"Leorio, STOP! She's bleeding the clock! Every bet you lose costs us hours we can't get back!"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text">"I KNOW what I'm doing! Don't tell Mr. Leorio how to—"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"MR. LEORIO, PLEASE LISTEN!"</div>
+      </div>
+      <div class="scene-text">
+        Leorio freezes. It's the first time anyone has actually called him Mr. Leorio seriously. He blinks, then takes a breath, and actually thinks about his next bet more carefully. But the damage is done — Leroute has already taken <span class="danger">50 hours</span> off your clock.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leroute</div>
+        <div class="dialogue-text">"Too late. I win."</div>
+      </div>
+      <div class="scene-text">
+        <span class="danger">Match 3: LOSS (Leorio)</span> — But your warning stopped him from losing even more time. You have about <span class="highlight">10 hours</span> left.
+      </div>
+      <button class="btn" onclick="towerMatchFour()">Next Match →</button>
+    `);
+  } else if (choice === 'trust') {
+    render(`
+      <div class="scene-art">🤞</div>
+      <div class="scene-title">Trusting the Old Man</div>
+      <div class="scene-text">
+        You let Leorio play. He bets big. He bets bigger. Leroute outmaneuvers him at every turn, draining <span class="danger">hours</span> from your timer with each round.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Killua</div>
+        <div class="dialogue-text">"...We're losing so much time because of Leorio."</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text">"I'll win it back! Just one more bet!"</div>
+      </div>
+      <div class="scene-text">
+        He doesn't win it back. Leroute takes <span class="danger">50 hours</span> off your timer.
+        <br><br>
+        <span class="danger">Match 3: LOSS (Leorio)</span> — You have only about <span class="highlight">10 hours</span> left.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text">"...I'm sorry, everyone."</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Gon</div>
+        <div class="dialogue-text">"It's okay, Leorio! We'll make it!"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text">"...He didn't even correct it that time."</div>
+      </div>
+      <button class="btn" onclick="towerMatchFour()">Next Match →</button>
+    `);
+  } else {
+    render(`
+      <div class="scene-art">🗳️</div>
+      <div class="scene-title">Majority Rules!</div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"Everyone! Press X — vote to stop Leorio from betting more!"</div>
+      </div>
+      <div class="scene-text">
+        The watches buzz. <span class="highlight">Result: 3 to 2 — Stop Betting.</span>
+        <br><br>
+        Leorio is furious, but the rules are the rules. He has to stop betting. Leroute only took <span class="danger">30 hours</span> instead of the 50 she could have taken.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text">"You voted AGAINST me?! Mr. Leorio will remember this!"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Kurapika</div>
+        <div class="dialogue-text">"We voted to save the team. You can thank us later."</div>
+      </div>
+      <div class="scene-text">
+        <span class="danger">Match 3: LOSS (Leorio)</span> — But you saved 20 hours! You have about <span class="highlight">30 hours</span> left.
+      </div>
+      <button class="btn" onclick="towerMatchFour()">Next Match →</button>
+    `);
+  }
+}
+
+// ── Match 4: Killua vs Johness ──
+function towerMatchFour() {
+  render(`
+    <div class="scene-art">⚡</div>
+    <div class="scene-title">Match 4 — Killua vs. Johness the Dissector</div>
+    <div class="scene-text">
+      The fourth prisoner steps forward. He's the largest of them all — <span class="danger">Johness the Dissector</span>. His sentence: <span class="danger">968 years</span> for mass murder. His hands are enormous, scarred, and terrifying.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Johness</div>
+      <div class="dialogue-text">"I don't care about my sentence. I just want to <span class="danger">tear something apart</span>."</div>
+    </div>
+    <div class="scene-text">
+      Before anyone can react, Killua walks forward with his hands in his pockets. He looks bored.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"I'll take this one."</div>
+    </div>
+    <div class="scene-text">
+      What happens next is too fast to see. Killua walks past Johness casually. There's a brief blur of motion. Then Killua is standing on the other side, holding something in his hand.
+      <br><br>
+      A red spot appears on Johness's chest. The massive man looks down, confused, then collapses.
+      <br><br>
+      Killua is holding Johness's <span class="danger">still-beating heart</span>.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"If you want it back, just say you surrender."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Johness</div>
+      <div class="dialogue-text">"I... I surrender..."</div>
+    </div>
+    <div class="scene-text">
+      The arena goes dead silent. Everyone stares at Killua in shock. He drops the heart back and walks to your group like nothing happened.
+      <br><br>
+      <span class="highlight">Match 4: WIN (Killua)</span> — Applicants take the series.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"...Remind me never to make Killua angry."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"Killua, that was amazing! ...But also kind of scary."</div>
+    </div>
+    <button class="btn btn-gold" onclick="towerFinalChoice()">Continue Descending →</button>
+  `);
+}
+
+// ── Final Path Choice ──
+function towerFinalChoice() {
+  render(`
+    <div class="scene-art">🚪🚪</div>
+    <div class="scene-title">The Final Fork</div>
+    <div class="scene-text">
+      After the prisoner battles, your group continues descending through the tower. Finally, you reach one last room with two doors and a sign.
+      <br><br>
+      <span class="gold" style="font-family: 'Cinzel', serif;">FINAL CHOICE — VOTE NOW</span>
+      <br><br>
+      <strong>Door 1 (O):</strong> All 5 of you can pass. But the path takes <span class="danger">45 hours</span>.<br>
+      <strong>Door 2 (X):</strong> Only 3 of you can pass. But the path takes only <span class="highlight">3 minutes</span>.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Kurapika</div>
+      <div class="dialogue-text">"If we take the long path, we all make it — but with the time Leorio lost, do we even have 45 hours left?"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"Don't blame me! ...And it's <span class="gold">MR.</span> Leorio."</div>
+    </div>
+    <div class="scene-text">
+      This is the most important vote yet. What do you choose?
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="towerFinalVote('long')">
+        <span class="choice-letter">A</span> <strong>Vote for the long path (O).</strong> Everyone passes. No one gets left behind. Even if time is tight, you'll find a way.
+      </button>
+      <button class="choice-btn" onclick="towerFinalVote('short')">
+        <span class="choice-letter">B</span> <strong>Vote for the short path (X).</strong> Only 3 make it, but you're guaranteed to finish in time. Sacrifice is sometimes necessary.
+      </button>
+    </div>
+  `);
+}
+
+function towerFinalVote(choice) {
+  state.choices.push({ scene: 'towerFinal', choice });
+  // Both paths lead to success — the group always picks long and breaks through
+  render(`
+    <div class="scene-art">🗳️</div>
+    <div class="scene-title">The Final Vote</div>
+    <div class="scene-text">
+      The watches buzz. Everyone voted.
+      <br><br>
+      <span class="highlight">Result: O (Long Path) — 5 votes. Unanimous.</span>
+      <br><br>
+      ${choice === 'long' ? 'Your vote matched everyone else. No one was willing to leave someone behind.' : 'You voted for the short path — but everyone else voted long. Majority rules. And honestly... you\'re glad they did.'}
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"We all go together or nobody goes! That's what friends do!"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"The long path takes 45 hours. But the sign didn't say anything about <em>how</em> we walk it."</div>
+    </div>
+    <button class="btn" onclick="towerWallBreak()">What does Killua mean? →</button>
+  `);
+}
+
+function towerWallBreak() {
+  render(`
+    <div class="scene-art">🪓</div>
+    <div class="scene-title">Breaking Through</div>
+    <div class="scene-text">
+      Killua points to the wall between the two paths. Next to Door 1, there are <span class="highlight">axes</span> mounted on the wall — clearly meant for something.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"The long path and the short path are right next to each other. If we break through the wall..."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Kurapika</div>
+      <div class="dialogue-text">"...We take the long path's door — letting all five through — then smash into the short path and walk three minutes to the exit."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"That's... actually brilliant. Give Mr. Leorio an axe!"</div>
+    </div>
+    <div class="scene-text">
+      Everyone grabs an axe. Together, the five of you hack through the stone wall. Chunks of rock fly everywhere. Within minutes, you've broken through to the short path.
+      <br><br>
+      You sprint down the corridor. Three minutes. That's all it takes. Light appears at the end of the tunnel.
+    </div>
+    <button class="btn btn-gold" onclick="towerComplete()">Reach the Bottom →</button>
+  `);
+}
+
+function towerComplete() {
+  render(`
+    <div class="scene-art">🏆</div>
+    <div class="scene-title">Phase 3 — Complete</div>
+    <div class="scene-text">
+      You burst through the exit and into daylight. Examiner Lippo stands there, watching through his small glasses with a knowing smile.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Lippo</div>
+      <div class="dialogue-text">"I was wondering when someone would figure out the wall trick. Congratulations — you pass Phase 3."</div>
+    </div>
+    <div class="scene-text">
+      You did it. Trick Tower is behind you. Your group stands together — battered, tired, but alive and grinning.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"We made it! Mr. Leorio never doubted us for a second!"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Everyone</div>
+      <div class="dialogue-text">"...Leorio."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"I WILL END ALL OF YOU."</div>
+    </div>
+    ${state.hp < state.maxHp ? `
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"But first..." <em>*pulls out medical supplies*</em> "Let me patch you up. Again. Because SOMEONE keeps getting hurt."</div>
+    </div>
+    <div class="scene-text"><span class="highlight">Leorio — er, Mr. Leorio — healed you! (+20 HP)</span></div>
+    ` : ''}
+    <div class="character-row">
+      <div class="character-card"><div class="char-emoji">⭐</div><div class="char-name">${state.name}</div><div class="char-role">HP: ${state.hp < state.maxHp ? Math.min(state.maxHp, state.hp + 20) : state.hp}/${state.maxHp}</div></div>
+      <div class="character-card"><div class="char-emoji">🧑‍🎣</div><div class="char-name">Gon</div><div class="char-role">Ally</div></div>
+      <div class="character-card"><div class="char-emoji">⚡</div><div class="char-name">Killua</div><div class="char-role">Ally</div></div>
+      <div class="character-card"><div class="char-emoji">👔</div><div class="char-name">Mr. Leorio</div><div class="char-role">Ally</div></div>
+      <div class="character-card"><div class="char-emoji">🔴</div><div class="char-name">Kurapika</div><div class="char-role">Ally</div></div>
+    </div>
+    <div class="scene-text" style="text-align:center; margin-top: 20px;">
+      <span class="gold" style="font-size: 20px; font-family: 'Cinzel', serif;">— End of Phase 3 —</span>
+      <br><br>
+      <span style="color: rgba(255,255,255,0.5);">Phase 4: Zevil Island coming next...</span>
     </div>
     <div style="display:flex; gap:12px; justify-content:center; margin-top:20px; flex-wrap:wrap;">
       <button class="btn btn-gold" onclick="showSummary()">View Journey Summary</button>
       <button class="btn" onclick="sceneTitle()">Play Again</button>
     </div>
   `);
+  if (state.hp < state.maxHp) { heal(20); addItem('🩹 Mr. Leorio\'s Medical Kit'); }
 }
 
 // ══════════════════════════════════════════════
@@ -1553,6 +3526,27 @@ function showSummary() {
     if (wetC.choice === 'A') wetDesc = 'Followed the big group — fell into spike pit';
     else if (wetC.choice === 'B') wetDesc = 'Followed a small group — survived safely';
     else wetDesc = 'Went alone — eaten by Four-Headed Unicorn Giraffe (restarted)';
+  }
+  const pigC = state.choices.find(c => c.scene === 'pig');
+  let pigDesc = 'N/A';
+  if (pigC) {
+    if (pigC.choice === 'A') pigDesc = 'Rushed in — trampled to death (restarted)';
+    else if (pigC.choice === 'B') pigDesc = 'Asked about the pig — got cryptic answer';
+    else pigDesc = 'Walked slowly — observed the weak spot';
+  }
+  const cookM = state.choices.find(c => c.scene === 'cookMethod');
+  let cookDesc = 'N/A';
+  if (cookM) {
+    if (cookM.choice === 'spit') cookDesc = 'Classic spit roast';
+    else if (cookM.choice === 'pit') cookDesc = 'Underground pit roast';
+    else cookDesc = 'High-heat blaze roast';
+  }
+  const cookT = state.choices.find(c => c.scene === 'cookTopping');
+  let toppingDesc = 'N/A';
+  if (cookT) {
+    if (cookT.choice === 'herb') toppingDesc = 'Forest Herbs & Garlic';
+    else if (cookT.choice === 'spicy') toppingDesc = 'Spicy Chili Glaze';
+    else toppingDesc = 'Smoky Salt Crust';
   }
 
   render(`
@@ -1583,6 +3577,67 @@ function showSummary() {
         <div class="dialogue-speaker">Wetlands Path</div>
         <div class="dialogue-text">${wetDesc}</div>
       </div>
+      <div class="dialogue" style="margin-bottom:12px;">
+        <div class="dialogue-speaker">Pig Hunt</div>
+        <div class="dialogue-text">${pigDesc}</div>
+      </div>
+      ${cookM ? `
+      <div class="dialogue" style="margin-bottom:12px;">
+        <div class="dialogue-speaker">Cooking Style</div>
+        <div class="dialogue-text">${cookDesc}</div>
+      </div>
+      <div class="dialogue" style="margin-bottom:12px;">
+        <div class="dialogue-speaker">Seasoning</div>
+        <div class="dialogue-text">${toppingDesc}</div>
+      </div>` : ''}
+      ${(function() {
+        const eggC = state.choices.find(c => c.scene === 'egg');
+        if (!eggC) return '';
+        let eggDesc = '';
+        if (eggC.choice === 'A') eggDesc = 'Jumped immediately — bold and fearless';
+        else if (eggC.choice === 'B') eggDesc = 'Watched others first — studied the technique';
+        else eggDesc = 'Asked Gon for advice — jumped with friends';
+        return '<div class="dialogue" style="margin-bottom:12px;"><div class="dialogue-speaker">Spider Eagle Egg</div><div class="dialogue-text">' + eggDesc + '</div></div>';
+      })()}
+      ${(function() {
+        const tc = state.choices.find(c => c.scene === 'towerEntry');
+        if (!tc) return '';
+        let d = '';
+        if (tc.choice === 'search') d = 'Searched carefully — found a trapdoor methodically';
+        else if (tc.choice === 'follow') d = 'Followed friends — entered as a team';
+        else d = 'Stomped around — found a trapdoor by luck';
+        return '<div class="dialogue" style="margin-bottom:12px;"><div class="dialogue-speaker">Tower Entry</div><div class="dialogue-text">' + d + '</div></div>';
+      })()}
+      ${(function() {
+        const tv = state.choices.find(c => c.scene === 'towerVote');
+        if (!tv) return '';
+        let d = tv.choice === 'left' ? 'Voted Left — silence seemed safer' : 'Voted Right — followed the mechanical sounds';
+        return '<div class="dialogue" style="margin-bottom:12px;"><div class="dialogue-speaker">First Vote</div><div class="dialogue-text">' + d + '</div></div>';
+      })()}
+      ${(function() {
+        const mo = state.choices.find(c => c.scene === 'towerOrder');
+        if (!mo) return '';
+        let d = '';
+        if (mo.choice === 'volunteer') d = 'Volunteered to fight first — brave and bold';
+        else if (mo.choice === 'letgon') d = 'Let Gon go first — trusted his instincts';
+        else d = 'Discussed strategy — planned the match order';
+        return '<div class="dialogue" style="margin-bottom:12px;"><div class="dialogue-speaker">Match Order</div><div class="dialogue-text">' + d + '</div></div>';
+      })()}
+      ${(function() {
+        const lb = state.choices.find(c => c.scene === 'leorioBet');
+        if (!lb) return '';
+        let d = '';
+        if (lb.choice === 'warn') d = 'Warned Mr. Leorio — saved some time on the clock';
+        else if (lb.choice === 'trust') d = 'Trusted Mr. Leorio — let him handle it';
+        else d = 'Called a majority vote — tried to stop the betting';
+        return '<div class="dialogue" style="margin-bottom:12px;"><div class="dialogue-speaker">Leorio\'s Bet</div><div class="dialogue-text">' + d + '</div></div>';
+      })()}
+      ${(function() {
+        const tf = state.choices.find(c => c.scene === 'towerFinal');
+        if (!tf) return '';
+        let d = tf.choice === 'long' ? 'Voted for the long path — no one left behind' : 'Voted for the short path — but the group chose long';
+        return '<div class="dialogue" style="margin-bottom:12px;"><div class="dialogue-speaker">Final Path Vote</div><div class="dialogue-text">' + d + '</div></div>';
+      })()}
       ${state.inventory.length > 0 ? `
       <div class="dialogue" style="margin-bottom:12px;">
         <div class="dialogue-speaker">Inventory</div>
