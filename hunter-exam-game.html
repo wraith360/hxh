@@ -1,0 +1,1602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hunter X Hunter — The Hunter Exam</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Rajdhani:wght@300;400;500;600;700&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --green-dark: #0a1a0a;
+    --green-mid: #1a3a1a;
+    --green-accent: #2ecc40;
+    --green-glow: #00ff41;
+    --gold: #f0c040;
+    --red: #e74c3c;
+    --blue: #3498db;
+    --white: #e8e8e8;
+    --dark: #0d0d0d;
+    --purple: #9b59b6;
+  }
+
+  body {
+    background: var(--dark);
+    color: var(--white);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Animated Background ── */
+  .bg-aura {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(ellipse at 20% 50%, rgba(46,204,64,0.06) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 50%, rgba(240,192,64,0.04) 0%, transparent 60%),
+      linear-gradient(180deg, #0a0a0a 0%, #0d1a0d 50%, #0a0a0a 100%);
+  }
+
+  .particles {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+  }
+  .particle {
+    position: absolute; width: 2px; height: 2px; background: var(--green-glow);
+    border-radius: 50%; opacity: 0;
+    animation: floatUp linear infinite;
+  }
+  @keyframes floatUp {
+    0% { opacity: 0; transform: translateY(100vh) scale(0); }
+    10% { opacity: 0.6; }
+    90% { opacity: 0.6; }
+    100% { opacity: 0; transform: translateY(-10vh) scale(1.5); }
+  }
+
+  /* ── Main Container ── */
+  #game-container {
+    position: relative; z-index: 1;
+    max-width: 800px; margin: 0 auto; padding: 20px;
+    min-height: 100vh; display: flex; flex-direction: column;
+  }
+
+  /* ── HUD ── */
+  #hud {
+    display: none;
+    justify-content: space-between; align-items: center;
+    padding: 12px 20px; margin-bottom: 20px;
+    background: rgba(10,26,10,0.85);
+    border: 1px solid rgba(46,204,64,0.2);
+    border-radius: 8px;
+    backdrop-filter: blur(10px);
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 600;
+    flex-wrap: wrap; gap: 10px;
+  }
+  .hud-item { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+  .hud-label { color: rgba(255,255,255,0.5); text-transform: uppercase; font-size: 11px; letter-spacing: 1px; }
+  .hud-value { color: var(--green-accent); }
+  .health-bar-outer {
+    width: 140px; height: 10px; background: rgba(255,255,255,0.1);
+    border-radius: 5px; overflow: hidden; border: 1px solid rgba(46,204,64,0.3);
+  }
+  .health-bar-inner {
+    height: 100%; background: linear-gradient(90deg, var(--red), var(--green-accent));
+    border-radius: 5px; transition: width 1s ease;
+  }
+
+  /* ── Scene Area ── */
+  #scene {
+    flex: 1; display: flex; flex-direction: column;
+    justify-content: center; align-items: center;
+    text-align: center;
+  }
+
+  /* ── Title Screen ── */
+  .title-logo {
+    font-family: 'Cinzel', serif; font-weight: 900;
+    font-size: clamp(36px, 7vw, 64px);
+    background: linear-gradient(135deg, var(--green-accent), var(--gold), var(--green-glow));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    text-shadow: none; letter-spacing: 3px;
+    animation: titlePulse 3s ease-in-out infinite;
+    margin-bottom: 5px;
+  }
+  .title-sub {
+    font-family: 'Cinzel', serif; font-size: clamp(16px, 3vw, 24px);
+    color: var(--gold); letter-spacing: 6px; text-transform: uppercase;
+    margin-bottom: 40px; opacity: 0.8;
+  }
+  @keyframes titlePulse {
+    0%, 100% { filter: brightness(1); }
+    50% { filter: brightness(1.3); }
+  }
+
+  /* ── Name Input ── */
+  .name-section { margin: 30px 0; }
+  .name-section label {
+    display: block; font-size: 16px; color: rgba(255,255,255,0.6);
+    margin-bottom: 10px; letter-spacing: 2px; text-transform: uppercase;
+  }
+  .name-input {
+    background: rgba(10,26,10,0.8); border: 2px solid rgba(46,204,64,0.3);
+    color: var(--green-glow); font-family: 'Rajdhani', sans-serif;
+    font-size: 22px; font-weight: 600; padding: 12px 20px;
+    border-radius: 6px; text-align: center; width: 300px;
+    outline: none; transition: border-color 0.3s;
+  }
+  .name-input:focus { border-color: var(--green-glow); box-shadow: 0 0 20px rgba(0,255,65,0.15); }
+  .name-input::placeholder { color: rgba(46,204,64,0.3); }
+
+  /* ── Buttons ── */
+  .btn {
+    display: inline-block; padding: 14px 36px; margin: 8px;
+    font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 16px;
+    letter-spacing: 2px; text-transform: uppercase;
+    border: 2px solid var(--green-accent); border-radius: 4px;
+    background: transparent; color: var(--green-accent);
+    cursor: pointer; transition: all 0.3s; position: relative; overflow: hidden;
+  }
+  .btn:hover {
+    background: var(--green-accent); color: var(--dark);
+    box-shadow: 0 0 30px rgba(46,204,64,0.3);
+    transform: translateY(-2px);
+  }
+  .btn:active { transform: translateY(0); }
+  .btn-gold { border-color: var(--gold); color: var(--gold); }
+  .btn-gold:hover { background: var(--gold); color: var(--dark); box-shadow: 0 0 30px rgba(240,192,64,0.3); }
+  .btn-red { border-color: var(--red); color: var(--red); }
+  .btn-red:hover { background: var(--red); color: white; box-shadow: 0 0 30px rgba(231,76,60,0.3); }
+
+  /* ── Story Text ── */
+  .scene-art {
+    font-size: clamp(40px, 8vw, 80px); margin-bottom: 20px;
+    filter: drop-shadow(0 0 20px rgba(46,204,64,0.3));
+  }
+  .scene-title {
+    font-family: 'Cinzel', serif; font-size: clamp(22px, 4vw, 32px);
+    color: var(--gold); margin-bottom: 20px; letter-spacing: 2px;
+  }
+  .scene-text {
+    font-size: 17px; line-height: 1.8; max-width: 620px;
+    margin: 0 auto 30px; color: rgba(255,255,255,0.85);
+    text-align: left;
+  }
+  .scene-text .highlight { color: var(--green-accent); font-weight: 600; }
+  .scene-text .gold { color: var(--gold); font-weight: 600; }
+  .scene-text .danger { color: var(--red); font-weight: 600; }
+  .scene-text .purple { color: var(--purple); font-weight: 600; }
+
+  /* ── Choice Buttons ── */
+  .choices { display: flex; flex-direction: column; gap: 12px; max-width: 550px; width: 100%; margin: 0 auto; }
+  .choice-btn {
+    padding: 16px 24px; text-align: left; font-size: 15px; line-height: 1.5;
+    font-family: 'Rajdhani', sans-serif; font-weight: 500;
+    background: rgba(10,26,10,0.7); color: var(--white);
+    border: 1px solid rgba(46,204,64,0.25); border-radius: 6px;
+    cursor: pointer; transition: all 0.3s;
+  }
+  .choice-btn:hover {
+    border-color: var(--green-accent); background: rgba(46,204,64,0.1);
+    transform: translateX(6px); box-shadow: 0 0 15px rgba(46,204,64,0.1);
+  }
+  .choice-btn.danger-choice { border-color: rgba(231,76,60,0.3); }
+  .choice-btn.danger-choice:hover {
+    border-color: var(--red); background: rgba(231,76,60,0.1);
+    box-shadow: 0 0 15px rgba(231,76,60,0.1);
+  }
+  .choice-btn .choice-letter {
+    display: inline-block; width: 28px; height: 28px; line-height: 28px;
+    text-align: center; background: var(--green-accent); color: var(--dark);
+    font-weight: 700; border-radius: 4px; margin-right: 12px; font-size: 14px;
+  }
+  .choice-btn.danger-choice .choice-letter { background: var(--red); color: white; }
+
+  /* ── Dialogue Box ── */
+  .dialogue {
+    background: rgba(10,26,10,0.85); border: 1px solid rgba(46,204,64,0.3);
+    border-radius: 8px; padding: 20px 24px; margin-bottom: 20px;
+    max-width: 620px; text-align: left; width: 100%;
+    backdrop-filter: blur(10px);
+  }
+  .dialogue.hisoka-dialogue { border-color: rgba(155,89,182,0.4); background: rgba(30,10,30,0.85); }
+  .dialogue-speaker {
+    font-family: 'Cinzel', serif; font-weight: 700; font-size: 14px;
+    color: var(--gold); letter-spacing: 2px; text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .dialogue-speaker.hisoka-name { color: var(--purple); }
+  .dialogue-text { font-size: 16px; line-height: 1.7; color: rgba(255,255,255,0.9); }
+
+  /* ── Status flash ── */
+  .status-flash {
+    position: fixed; top: 0; left: 0; right: 0;
+    padding: 14px; text-align: center;
+    font-family: 'Rajdhani', sans-serif; font-weight: 700;
+    font-size: 18px; letter-spacing: 2px; z-index: 100;
+    animation: flashIn 0.3s ease, flashOut 0.5s ease 2s forwards;
+  }
+  .status-flash.damage { background: rgba(231,76,60,0.9); color: white; }
+  .status-flash.heal { background: rgba(46,204,64,0.9); color: white; }
+  .status-flash.info { background: rgba(52,152,219,0.9); color: white; }
+  .status-flash.death { background: rgba(0,0,0,0.95); color: var(--red); font-size: 24px; animation: flashIn 0.3s ease; }
+  @keyframes flashIn { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+  @keyframes flashOut { from { opacity: 1; } to { opacity: 0; transform: translateY(-100%); } }
+
+  /* ── Fade transitions ── */
+  .fade-in { animation: fadeIn 0.8s ease forwards; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ── Screen shake ── */
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    10% { transform: translateX(-10px) rotate(-1deg); }
+    30% { transform: translateX(10px) rotate(1deg); }
+    50% { transform: translateX(-8px); }
+    70% { transform: translateX(8px); }
+    90% { transform: translateX(-4px); }
+  }
+  .screen-shake { animation: shake 0.6s ease; }
+
+  /* ── Game Over overlay ── */
+  .game-over-overlay {
+    position: fixed; inset: 0; z-index: 200;
+    background: rgba(0,0,0,0); display: flex;
+    flex-direction: column; justify-content: center; align-items: center;
+    animation: fadeToBlack 2s ease forwards;
+  }
+  @keyframes fadeToBlack {
+    0% { background: rgba(0,0,0,0); }
+    100% { background: rgba(0,0,0,0.95); }
+  }
+  .game-over-text {
+    font-family: 'Cinzel', serif; font-size: 56px; font-weight: 900;
+    color: var(--red); opacity: 0; letter-spacing: 6px;
+    animation: gameOverReveal 1s ease 1.5s forwards;
+  }
+  .game-over-sub {
+    font-size: 18px; color: rgba(255,255,255,0.5); opacity: 0;
+    margin-top: 10px; letter-spacing: 3px;
+    animation: gameOverReveal 1s ease 2.5s forwards;
+  }
+  .game-over-btn {
+    opacity: 0; margin-top: 30px;
+    animation: gameOverReveal 1s ease 3.5s forwards;
+  }
+  @keyframes gameOverReveal { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ── Character portraits ── */
+  .character-row {
+    display: flex; justify-content: center; gap: 20px; margin: 20px 0;
+    flex-wrap: wrap;
+  }
+  .character-card {
+    background: rgba(10,26,10,0.8); border: 1px solid rgba(46,204,64,0.2);
+    border-radius: 8px; padding: 16px 20px; text-align: center;
+    min-width: 100px; transition: all 0.3s;
+  }
+  .character-card:hover { border-color: var(--gold); transform: translateY(-4px); }
+  .character-card.hisoka-card { border-color: rgba(155,89,182,0.3); }
+  .character-card.hisoka-card:hover { border-color: var(--purple); }
+  .character-card .char-emoji { font-size: 36px; margin-bottom: 6px; }
+  .character-card .char-name { font-weight: 700; font-size: 14px; color: var(--gold); letter-spacing: 1px; }
+  .character-card .char-role { font-size: 12px; color: rgba(255,255,255,0.4); }
+
+  /* ── Inventory ── */
+  .inventory-list {
+    display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 15px 0;
+  }
+  .inv-item {
+    background: rgba(46,204,64,0.1); border: 1px solid rgba(46,204,64,0.3);
+    border-radius: 6px; padding: 8px 14px; font-size: 14px; font-weight: 600;
+    color: var(--green-accent);
+    animation: itemPop 0.4s ease forwards;
+  }
+  @keyframes itemPop { from { transform: scale(0); } to { transform: scale(1); } }
+
+  /* ── Fog effect for wetlands ── */
+  .fog-overlay {
+    position: relative; overflow: hidden;
+  }
+  .fog-overlay::before {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(0deg, rgba(100,100,100,0.0) 0%, rgba(100,100,100,0.15) 50%, rgba(100,100,100,0.0) 100%);
+    animation: fogDrift 4s ease-in-out infinite;
+    pointer-events: none;
+  }
+  @keyframes fogDrift {
+    0%, 100% { opacity: 0.3; transform: translateX(-20px); }
+    50% { opacity: 0.7; transform: translateX(20px); }
+  }
+
+  /* ── Progress bar for marathon ── */
+  .marathon-bar-outer {
+    width: 100%; max-width: 500px; height: 20px; background: rgba(255,255,255,0.1);
+    border-radius: 10px; overflow: hidden; border: 1px solid rgba(46,204,64,0.3);
+    margin: 15px auto;
+  }
+  .marathon-bar-inner {
+    height: 100%; background: linear-gradient(90deg, var(--green-accent), var(--gold));
+    border-radius: 10px; transition: width 2s ease; width: 0%;
+  }
+  .marathon-km { text-align: center; font-weight: 700; color: var(--green-accent); font-size: 16px; margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<div class="bg-aura"></div>
+<div class="particles" id="particles"></div>
+
+<div id="game-container">
+  <div id="hud">
+    <div class="hud-item">
+      <span class="hud-label">Hunter</span>
+      <span class="hud-value" id="hud-name">—</span>
+    </div>
+    <div class="hud-item">
+      <span class="hud-label">HP</span>
+      <div class="health-bar-outer">
+        <div class="health-bar-inner" id="health-bar" style="width:100%"></div>
+      </div>
+      <span class="hud-value" id="hud-hp">100</span>
+    </div>
+    <div class="hud-item">
+      <span class="hud-label">Phase</span>
+      <span class="hud-value" id="hud-scene">—</span>
+    </div>
+  </div>
+
+  <div id="scene"></div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════
+//  HUNTER X HUNTER — THE HUNTER EXAM
+// ══════════════════════════════════════════════
+
+// ── Particles ──
+(function initParticles() {
+  const container = document.getElementById('particles');
+  for (let i = 0; i < 30; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.left = Math.random() * 100 + '%';
+    p.style.animationDuration = (6 + Math.random() * 10) + 's';
+    p.style.animationDelay = (Math.random() * 10) + 's';
+    p.style.width = p.style.height = (1 + Math.random() * 3) + 'px';
+    container.appendChild(p);
+  }
+})();
+
+// ── Game State ──
+const state = {
+  name: '',
+  hp: 100,
+  maxHp: 100,
+  phase: '',
+  inventory: [],
+  allies: [],
+  choices: [],
+  warnedPeople: 0,
+  hisokaWhisper: false,
+  stormChoice: ''
+};
+
+const $ = sel => document.querySelector(sel);
+const sceneEl = () => $('#scene');
+const hud = () => $('#hud');
+
+function updateHud() {
+  $('#hud-name').textContent = state.name || '—';
+  $('#hud-hp').textContent = state.hp;
+  $('#hud-scene').textContent = state.phase || '—';
+  $('#health-bar').style.width = (state.hp / state.maxHp * 100) + '%';
+  const pct = state.hp / state.maxHp;
+  if (pct > 0.6) $('#health-bar').style.background = 'linear-gradient(90deg, #2ecc40, #00ff41)';
+  else if (pct > 0.3) $('#health-bar').style.background = 'linear-gradient(90deg, #f0c040, #e67e22)';
+  else $('#health-bar').style.background = 'linear-gradient(90deg, #e74c3c, #c0392b)';
+}
+
+function showHud() { hud().style.display = 'flex'; }
+
+function flash(text, type) {
+  const el = document.createElement('div');
+  el.className = 'status-flash ' + type;
+  el.textContent = text;
+  document.body.appendChild(el);
+  if (type !== 'death') setTimeout(() => el.remove(), 2600);
+}
+
+function takeDamage(amount) {
+  state.hp = Math.max(0, state.hp - amount);
+  updateHud();
+  flash('−' + amount + ' HP', 'damage');
+  document.getElementById('game-container').classList.add('screen-shake');
+  setTimeout(() => document.getElementById('game-container').classList.remove('screen-shake'), 600);
+}
+
+function heal(amount) {
+  state.hp = Math.min(state.maxHp, state.hp + amount);
+  updateHud();
+  flash('+' + amount + ' HP', 'heal');
+}
+
+function addItem(item) {
+  state.inventory.push(item);
+  flash('Obtained: ' + item, 'info');
+}
+
+function render(html) {
+  sceneEl().innerHTML = '';
+  const wrapper = document.createElement('div');
+  wrapper.className = 'fade-in';
+  wrapper.innerHTML = html;
+  sceneEl().appendChild(wrapper);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ── GAME OVER ──
+function gameOver(reason) {
+  const overlay = document.createElement('div');
+  overlay.className = 'game-over-overlay';
+  overlay.innerHTML = `
+    <div class="game-over-text">YOU DIED</div>
+    <div class="game-over-sub">${reason}</div>
+    <div class="game-over-btn">
+      <button class="btn btn-red" onclick="document.querySelector('.game-over-overlay').remove(); sceneTitle();" style="opacity:1;">
+        Try Again
+      </button>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+}
+
+// ══════════════════════════════════════════════
+//  TITLE SCREEN
+// ══════════════════════════════════════════════
+
+function sceneTitle() {
+  hud().style.display = 'none';
+  render(`
+    <div class="scene-art">🏹</div>
+    <div class="title-logo">HUNTER × HUNTER</div>
+    <div class="title-sub">The Hunter Exam</div>
+    <div class="name-section">
+      <label>Enter Your Hunter Name</label>
+      <input type="text" class="name-input" id="name-input" placeholder="Your name..." maxlength="20" autofocus>
+    </div>
+    <button class="btn btn-gold" id="start-btn" disabled>Begin Your Journey</button>
+  `);
+  const input = $('#name-input');
+  const btn = $('#start-btn');
+  input.addEventListener('input', () => { btn.disabled = input.value.trim().length === 0; });
+  input.addEventListener('keydown', e => { if (e.key === 'Enter' && input.value.trim()) startGame(); });
+  btn.addEventListener('click', startGame);
+}
+
+function startGame() {
+  state.name = $('#name-input').value.trim();
+  state.hp = 100; state.inventory = []; state.allies = [];
+  state.choices = []; state.warnedPeople = 0;
+  state.hisokaWhisper = false; state.stormChoice = '';
+  state.phase = 'Prologue';
+  showHud(); updateHud();
+  sceneWhaleIsland();
+}
+
+// ══════════════════════════════════════════════
+//  SCENE 1: WHALE ISLAND
+// ══════════════════════════════════════════════
+
+function sceneWhaleIsland() {
+  state.phase = 'Prologue';
+  updateHud();
+  render(`
+    <div class="scene-art">🎣</div>
+    <div class="scene-title">Whale Island</div>
+    <div class="scene-text">
+      The sun rises over <span class="highlight">Whale Island</span>, painting the sky in shades of gold and amber. The air is thick with the scent of salt and pine.
+      <br><br>
+      You find yourself standing on a rocky cliff overlooking the sea. Below, a boy in green sits at the edge of a dock, fishing rod in hand. He's been sitting there for hours — perfectly still, perfectly patient.
+      <br><br>
+      Suddenly the rod bends violently. The boy leaps to his feet with a grin that could light up the ocean. He pulls with everything he has — and from the water erupts a <span class="gold">massive fish</span>, bigger than anything you've ever seen.
+      <br><br>
+      The boy laughs, triumphant. He turns and notices you watching.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">??? (Boy in Green)</div>
+      <div class="dialogue-text">"Hey! Did you see that?! I finally caught the Master of the Swamp! That means... I can become a Hunter!"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">??? (Boy in Green)</div>
+      <div class="dialogue-text">"I'm <span class="highlight">Gon</span>! Gon Freecss! Are you heading to the Hunter Exam too?"</div>
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="whaleIslandChoice('yes')">
+        <span class="choice-letter">A</span> "Yeah! I'm ${state.name}. I'm going to become a Hunter!"
+      </button>
+      <button class="choice-btn" onclick="whaleIslandChoice('curious')">
+        <span class="choice-letter">B</span> "The Hunter Exam? Tell me more about it."
+      </button>
+    </div>
+  `);
+}
+
+function whaleIslandChoice(choice) {
+  state.choices.push({ scene: 'whaleIsland', choice });
+  if (choice === 'yes') {
+    render(`
+      <div class="scene-art">🤝</div>
+      <div class="scene-title">A New Friend</div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Gon</div>
+        <div class="dialogue-text">"Really?! That's awesome, ${state.name}! Let's take the exam together! I bet we'll make a great team!"</div>
+      </div>
+      <div class="scene-text">
+        Gon's smile is infectious. Something tells you this is the beginning of an incredible adventure.
+        <br><br>
+        <span class="highlight">Gon has joined your party!</span>
+      </div>
+      <div class="character-row">
+        <div class="character-card"><div class="char-emoji">🧑‍🎣</div><div class="char-name">Gon Freecss</div><div class="char-role">Ally</div></div>
+      </div>
+      <button class="btn" onclick="sceneBoatDock()">Head to the Boat →</button>
+    `);
+  } else {
+    render(`
+      <div class="scene-art">💬</div>
+      <div class="scene-title">The Dream of Hunters</div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Gon</div>
+        <div class="dialogue-text">"Hunters are amazing! They can go anywhere, do anything! My dad is a Hunter — he left to explore the world. I'm going to find him! But first, I have to pass the Hunter Exam. You should come too, ${state.name}!"</div>
+      </div>
+      <div class="scene-text">
+        His words spark something inside you. A world of adventure, of limitless possibility...
+        <br><br>
+        <span class="highlight">Gon has joined your party!</span>
+      </div>
+      <div class="character-row">
+        <div class="character-card"><div class="char-emoji">🧑‍🎣</div><div class="char-name">Gon Freecss</div><div class="char-role">Ally</div></div>
+      </div>
+      <button class="btn" onclick="sceneBoatDock()">Head to the Boat →</button>
+    `);
+  }
+  state.allies.push('Gon');
+}
+
+// ══════════════════════════════════════════════
+//  SCENE 2: THE BOAT
+// ══════════════════════════════════════════════
+
+function sceneBoatDock() {
+  state.phase = 'The Voyage';
+  updateHud();
+  render(`
+    <div class="scene-art">⚓</div>
+    <div class="scene-title">The Voyage Begins</div>
+    <div class="scene-text">
+      You and Gon arrive at the harbor. A weathered ship rocks gently at the dock — the vessel that will carry Hunter Exam applicants across the sea.
+      <br><br>
+      The deck is crowded with all kinds of people: burly fighters, shady characters, and nervous newcomers. The air buzzes with tension and excitement.
+      <br><br>
+      As you board, a silver-haired kid about your age catches your eye. He's leaning against the railing with his hands in his pockets, looking completely bored.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">??? (Silver-haired Boy)</div>
+      <div class="dialogue-text">"You two look way too excited for something like this. The Hunter Exam has a survival rate of less than one in ten thousand, you know."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"Wow, really?! That makes it even more exciting! I'm Gon, and this is ${state.name}!"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">??? (Silver-haired Boy)</div>
+      <div class="dialogue-text">"...You're weird." <em>*smirks*</em> "I'm <span class="highlight">Killua</span>. Killua Zoldyck."</div>
+    </div>
+    <div class="scene-text"><span class="highlight">Killua has joined your party!</span></div>
+    <div class="character-row">
+      <div class="character-card"><div class="char-emoji">🧑‍🎣</div><div class="char-name">Gon</div><div class="char-role">Ally</div></div>
+      <div class="character-card"><div class="char-emoji">⚡</div><div class="char-name">Killua</div><div class="char-role">Ally</div></div>
+      <div class="character-card"><div class="char-emoji">⭐</div><div class="char-name">${state.name}</div><div class="char-role">You</div></div>
+    </div>
+    <button class="btn" onclick="sceneBoatSailing()">Set Sail →</button>
+  `);
+  state.allies.push('Killua');
+}
+
+// ══════════════════════════════════════════════
+//  SCENE 3: THE STORM
+// ══════════════════════════════════════════════
+
+function sceneBoatSailing() {
+  render(`
+    <div class="scene-art">⛵</div>
+    <div class="scene-title">Open Waters</div>
+    <div class="scene-text">
+      The ship has been sailing for hours. Most passengers have settled in below deck, playing cards, arguing, or sleeping. You're on deck with Gon and Killua, watching the horizon.
+      <br><br>
+      Suddenly, Gon stands up. He tilts his head, sniffing the air like an animal sensing danger. His expression turns serious.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"Something's wrong. The wind changed... and the seabirds are flying away from the water. A <span class="danger">big storm</span> is coming. A really bad one."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"You sure? Sky looks clear to me..."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"I grew up on an island. I know the sea. Trust me — we need to get ready. <span class="danger">Now.</span>"</div>
+    </div>
+    <div class="scene-text">
+      You look at the sky. It does seem clear... but there's an unnatural stillness in the air. What do you do?
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="stormChoice('A')">
+        <span class="choice-letter">A</span> <strong>Ignore him.</strong> "Come on, Gon — the sky is perfectly clear. You're overthinking it. I'm going back to my hammock."
+      </button>
+      <button class="choice-btn" onclick="stormChoice('B')">
+        <span class="choice-letter">B</span> <strong>Warn everyone.</strong> "If Gon says a storm is coming, I believe him. I'll go below deck and warn as many people as I can!"
+      </button>
+      <button class="choice-btn" onclick="stormChoice('C')">
+        <span class="choice-letter">C</span> <strong>Prepare yourself.</strong> "I trust you, Gon. I'm heading to the storage room to grab supplies and get ready for the worst."
+      </button>
+    </div>
+  `);
+}
+
+function stormChoice(choice) {
+  state.stormChoice = choice;
+  state.choices.push({ scene: 'storm', choice });
+  if (choice === 'A') stormChoiceA();
+  else if (choice === 'B') stormChoiceB();
+  else stormChoiceC();
+}
+
+// ── OPTION A: DEATH ──
+function stormChoiceA() {
+  render(`
+    <div class="scene-art">😴</div>
+    <div class="scene-title">Ignorance...</div>
+    <div class="scene-text">
+      You wave Gon off and head below deck. You find your hammock and close your eyes, convinced that the kid is just being paranoid.
+      <br><br>
+      Twenty minutes later...
+    </div>
+    <button class="btn" onclick="stormDeathA()">Continue →</button>
+  `);
+}
+
+function stormDeathA() {
+  render(`
+    <div class="scene-art">🌊</div>
+    <div class="scene-title">THE STORM</div>
+    <div class="scene-text">
+      The ship <span class="danger">lurches violently</span>. You're thrown from your hammock and slam into the wall. The sound is deafening — howling wind, crashing waves, screaming passengers.
+      <br><br>
+      Water floods through the hatches. Crates and barrels fly through the air like projectiles. A massive wave smashes through the hull, flooding the lower decks in seconds.
+      <br><br>
+      You try to swim, but the water is everywhere. The ship groans, tilts, and begins to capsize. Passengers scream as they're dragged under. You reach for a beam — your fingers slip.
+      <br><br>
+      The ocean swallows <span class="danger">everything</span>.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon (echoing in the distance)</div>
+      <div class="dialogue-text">"${state.name}!! WHERE ARE YOU?!"</div>
+    </div>
+    <div class="scene-text" style="text-align:center;">
+      <span class="danger" style="font-size: 20px;">You couldn't hear him over the roar of the sea.</span>
+      <br><br>
+      <span class="danger">Everyone on the ship perished in the storm.</span>
+      <br>
+      <span style="color: rgba(255,255,255,0.4);">You should have listened to Gon...</span>
+    </div>
+  `);
+  setTimeout(() => gameOver("The storm consumed the ship. You should have listened to Gon."), 2000);
+}
+
+// ── OPTION B: WARN EVERYONE ──
+function stormChoiceB() {
+  state.warnedPeople = 0;
+  render(`
+    <div class="scene-art">🏃</div>
+    <div class="scene-title">Spreading the Word</div>
+    <div class="scene-text">
+      You rush below deck, pushing through the crowded corridors. The ship is full of Hunter Exam applicants — some tough, some nervous, some downright dangerous-looking.
+      <br><br>
+      You start warning everyone you can find. Some listen... and some don't.
+    </div>
+    <button class="btn" onclick="warnScene1()">Start Warning People →</button>
+  `);
+}
+
+function warnScene1() {
+  render(`
+    <div class="scene-art">👨‍🍳</div>
+    <div class="scene-title">The Ship's Galley</div>
+    <div class="scene-text">You burst into the galley where a group of rough-looking applicants are eating.</div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">${state.name}</div>
+      <div class="dialogue-text">"Listen, everyone! A massive storm is heading this way! You need to secure yourselves and grab supplies NOW!"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gruff Sailor</div>
+      <div class="dialogue-text">"Ha! Look at the sky, kid. Not a cloud in sight. Get lost."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Nervous Applicant</div>
+      <div class="dialogue-text">"W-wait... I did notice the birds acting strange. Maybe we should listen..."</div>
+    </div>
+    <div class="scene-text">
+      <span class="highlight">Half believe you</span> and begin gathering supplies and tying down cargo. The other half laugh and go back to eating.
+    </div>
+    <button class="btn" onclick="warnScene2()">Keep Going →</button>
+  `);
+  state.warnedPeople += 3;
+}
+
+function warnScene2() {
+  render(`
+    <div class="scene-art">🛏️</div>
+    <div class="scene-title">The Sleeping Quarters</div>
+    <div class="scene-text">You find more applicants in the sleeping quarters — some resting, some sharpening weapons.</div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">${state.name}</div>
+      <div class="dialogue-text">"A storm is coming! My friend Gon can read the sea — he grew up on Whale Island. He says this will be big!"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Skeptical Fighter</div>
+      <div class="dialogue-text">"Some kid can 'read the sea'? Please. I've crossed this ocean five times."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Wise Old Man</div>
+      <div class="dialogue-text">"Whale Island, you say? Those islanders know the ocean better than anyone. I'm preparing. Thank you."</div>
+    </div>
+    <div class="scene-text">
+      Again — <span class="highlight">some believe you, some don't</span>. The believers start spreading the word themselves, creating a chain of preparation across the ship.
+    </div>
+    <button class="btn" onclick="stormHitsB()">The Storm Arrives →</button>
+  `);
+  state.warnedPeople += 5;
+}
+
+function stormHitsB() {
+  render(`
+    <div class="scene-art">🌊</div>
+    <div class="scene-title">THE STORM</div>
+    <div class="scene-text">
+      The hurricane hits with terrifying force. But this time, <span class="highlight">you're ready</span>.
+      <br><br>
+      The people you warned who believed you had time to prepare — they secured themselves, grabbed ropes, and braced. They survive the storm battered but alive.
+      <br><br>
+      But those who didn't listen... <span class="danger">the waves showed no mercy</span>. Several are swept overboard into the churning black sea. Their screams are swallowed by the wind.
+      <br><br>
+      You hold tight with Gon and Killua, weathering the storm together.
+    </div>
+    <button class="btn" onclick="afterStormB()">After the Storm →</button>
+  `);
+  setTimeout(() => takeDamage(15), 500);
+}
+
+function afterStormB() {
+  render(`
+    <div class="scene-art">🌅</div>
+    <div class="scene-title">The Dawn After</div>
+    <div class="scene-text">As the sun breaks through the clouds, the survivors gather on deck.</div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Grateful Applicant</div>
+      <div class="dialogue-text">"If you hadn't warned us... we'd be at the bottom of the ocean. Thank you, ${state.name}."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"Not bad. You saved about ${state.warnedPeople} people. The ones who didn't listen..." *looks at the sea* "...well."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"You did the right thing, ${state.name}. You tried to save everyone. That's what a real Hunter would do."</div>
+    </div>
+    <div class="scene-text">
+      <strong>Current HP: <span class="highlight">${state.hp}/${state.maxHp}</span></strong><br>
+      <span class="gold">★ Reputation gained: "The One Who Warned Us"</span>
+    </div>
+    <button class="btn btn-gold" onclick="sceneExamEntrance()">Continue to the Hunter Exam →</button>
+  `);
+}
+
+// ── OPTION C: PREPARE ──
+function stormChoiceC() {
+  render(`
+    <div class="scene-art">📦</div>
+    <div class="scene-title">The Storage Room</div>
+    <div class="scene-text">
+      You trust Gon completely. Without hesitation, you head straight to the ship's storage room. The door creaks open to reveal shelves of supplies, crates of provisions, and all kinds of useful gear.
+    </div>
+    <button class="btn" onclick="gatherSupplies()">Search the Storage Room →</button>
+  `);
+}
+
+function gatherSupplies() {
+  render(`
+    <div class="scene-art">🎒</div>
+    <div class="scene-title">Gathering Supplies</div>
+    <div class="scene-text">You move through the storage room with purpose, grabbing everything useful:</div>
+    <div class="inventory-list" id="inv-list"></div>
+    <div id="gather-continue" style="margin-top:20px;"></div>
+  `);
+  const items = [
+    { name: '🍞 Food Rations', delay: 400 },
+    { name: '💧 Fresh Water', delay: 800 },
+    { name: '🫧 Bubble Wrap', delay: 1200 },
+    { name: '🛏️ Sleeping Bag', delay: 1600 },
+    { name: '🪢 Strong Rope', delay: 2000 },
+  ];
+  items.forEach(item => {
+    setTimeout(() => {
+      const el = document.createElement('div');
+      el.className = 'inv-item'; el.textContent = item.name;
+      document.getElementById('inv-list').appendChild(el);
+      state.inventory.push(item.name);
+    }, item.delay);
+  });
+  setTimeout(() => {
+    document.getElementById('gather-continue').innerHTML = `
+      <div class="scene-text" style="margin-top:10px;">
+        You wrap yourself in bubble wrap and climb into the sleeping bag, wedging yourself between two heavy crates and tying yourself down with rope.<br><br>
+        <span class="highlight">You are fully prepared.</span>
+      </div>
+      <button class="btn" onclick="stormHitsC()">Brace for the Storm →</button>
+    `;
+  }, 2400);
+}
+
+function stormHitsC() {
+  render(`
+    <div class="scene-art">🌊</div>
+    <div class="scene-title">THE STORM</div>
+    <div class="scene-text">
+      The hurricane slams into the ship like the fist of an angry god. The timbers groan, the waves crash, and the screams of unprepared passengers echo through the corridors.
+      <br><br>
+      But you? You're <span class="highlight">snug as a bug</span>.
+      <br><br>
+      The bubble wrap cushions every impact. The sleeping bag keeps you warm and dry. The ropes hold you firmly in place. You even manage to eat a bit and drink some water while the chaos rages around you.
+      <br><br>
+      When it's all over, you emerge from the storage room looking like you just woke up from a pleasant nap.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"...Are you serious right now? Everyone's half-dead and you look like you just came from a spa."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"Haha! ${state.name}, you're amazing! You were so smart to prepare!"</div>
+    </div>
+    <div class="scene-text">
+      <span class="highlight">You lost no health!</span> Perfect condition.
+      <br><br>
+      <strong>Current HP: <span class="highlight">${state.hp}/${state.maxHp}</span></strong><br>
+      <span class="gold">★ Trait gained: "The Prepared One"</span>
+    </div>
+    <button class="btn btn-gold" onclick="sceneExamEntrance()">Continue to the Hunter Exam →</button>
+  `);
+}
+
+// ══════════════════════════════════════════════
+//  PHASE 1: THE HUNTER EXAM ENTRANCE
+// ══════════════════════════════════════════════
+
+function sceneExamEntrance() {
+  state.phase = 'Phase 1';
+  updateHud();
+  render(`
+    <div class="scene-art">🏛️</div>
+    <div class="scene-title">The Exam Site — Underground Tunnel</div>
+    <div class="scene-text">
+      After navigating the winding streets of <span class="gold">Zaban City</span>, you find the hidden entrance to the Hunter Exam — a small restaurant that serves as a front. The chef nods and pulls a hidden lever, revealing an elevator that descends deep underground.
+      <br><br>
+      The elevator opens to a massive underground tunnel, already packed with <span class="highlight">hundreds of applicants</span>. The tension is suffocating. These people are killers, martial artists, survivalists, and everything in between.
+      <br><br>
+      While you're taking it all in, you notice two people nearby having a heated argument.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">??? (Man in Suit)</div>
+      <div class="dialogue-text">"I'm telling you, I've studied everything there is to know about the Hunter Exam! My preparation is flawless!"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">??? (Tall Man with Glasses)</div>
+      <div class="dialogue-text">"Then why are your hands shaking? Tch... some people just don't belong here."</div>
+    </div>
+    <div class="scene-text">
+      Gon walks right up to them with his usual fearless energy.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"Hi! I'm Gon! This is ${state.name} and Killua! Are you guys taking the exam too?"</div>
+    </div>
+    <button class="btn" onclick="meetLK()">Continue →</button>
+  `);
+}
+
+function meetLK() {
+  render(`
+    <div class="scene-art">🤝</div>
+    <div class="scene-title">New Allies</div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">??? (Tall Man with Glasses)</div>
+      <div class="dialogue-text">"The name's <span class="highlight">Leorio</span>. And don't let the suit fool you — I'm here to become a doctor. But you need money for that, and Hunters make money."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">??? (Blond with Red Eyes)</div>
+      <div class="dialogue-text">"I'm <span class="highlight">Kurapika</span>. I'm the last survivor of the Kurta Clan. I have my own reasons for becoming a Hunter."</div>
+    </div>
+    <div class="scene-text">
+      Despite their bickering, there's something about these two that feels trustworthy. They're strong, determined, and they have their own reasons for being here — just like you.
+      <br><br>
+      <span class="highlight">Leorio has joined your party!</span><br>
+      <span class="highlight">Kurapika has joined your party!</span>
+    </div>
+    <div class="character-row">
+      <div class="character-card"><div class="char-emoji">⭐</div><div class="char-name">${state.name}</div><div class="char-role">HP: ${state.hp}</div></div>
+      <div class="character-card"><div class="char-emoji">🧑‍🎣</div><div class="char-name">Gon</div><div class="char-role">Ally</div></div>
+      <div class="character-card"><div class="char-emoji">⚡</div><div class="char-name">Killua</div><div class="char-role">Ally</div></div>
+      <div class="character-card"><div class="char-emoji">👔</div><div class="char-name">Leorio</div><div class="char-role">Ally</div></div>
+      <div class="character-card"><div class="char-emoji">🔴</div><div class="char-name">Kurapika</div><div class="char-role">Ally</div></div>
+    </div>
+    <button class="btn" onclick="sceneHisoka()">Continue →</button>
+  `);
+  state.allies.push('Leorio', 'Kurapika');
+}
+
+// ══════════════════════════════════════════════
+//  HISOKA ENCOUNTER
+// ══════════════════════════════════════════════
+
+function sceneHisoka() {
+  render(`
+    <div class="scene-art">🃏</div>
+    <div class="scene-title">A Dangerous Presence</div>
+    <div class="scene-text">
+      As you're talking with your new group, a chill runs down your spine. The entire tunnel seems to go quiet. Other applicants step aside, their faces pale with fear.
+      <br><br>
+      A tall figure walks through the crowd. Red hair slicked back. Face painted like a jester. His eyes scan the room lazily, like a predator deciding which prey is worth eating.
+      <br><br>
+      A playing card dances between his fingers as he walks. His aura is <span class="purple">suffocating</span>.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"That's <span class="purple">Hisoka</span>. He's a psychopath. Last year he nearly killed an examiner just because he was bored. Stay away from him."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"What the hell... just looking at him gives me chills."</div>
+    </div>
+    <div class="scene-text">
+      Hisoka notices your group. His eyes linger on Gon for a moment... then slide to you. A thin smile creeps across his face.
+      <br><br>
+      What do you do?
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="hisokaChoice('A')">
+        <span class="choice-letter">A</span> <strong>Say hello.</strong> Walk up and greet him politely. Maybe he's not as bad as they say.
+      </button>
+      <button class="choice-btn" onclick="hisokaChoice('B')">
+        <span class="choice-letter">B</span> <strong>Yell at him.</strong> "Hey! What are you looking at?!" Show him you're not afraid.
+      </button>
+      <button class="choice-btn" onclick="hisokaChoice('C')">
+        <span class="choice-letter">C</span> <strong>Ignore him.</strong> Look away and keep talking with your group. Don't engage.
+      </button>
+    </div>
+  `);
+}
+
+function hisokaChoice(choice) {
+  state.choices.push({ scene: 'hisoka', choice });
+  if (choice === 'A') hisokaChoiceA();
+  else if (choice === 'B') hisokaChoiceB();
+  else hisokaChoiceC();
+}
+
+// Option A: Say hi
+function hisokaChoiceA() {
+  state.hisokaWhisper = true;
+  render(`
+    <div class="scene-art">🃏</div>
+    <div class="scene-title">A Polite Greeting</div>
+    <div class="scene-text">
+      You take a deep breath and walk up to Hisoka. Your friends tense up behind you. Every instinct screams at you to turn around, but you keep walking.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">${state.name}</div>
+      <div class="dialogue-text">"Hi. I'm ${state.name}. Good luck on the exam."</div>
+    </div>
+    <div class="scene-text">
+      Hisoka looks at you. For a moment, his expression is unreadable. Then he smiles — not a threatening smile, but something almost... amused.
+    </div>
+    <div class="dialogue hisoka-dialogue">
+      <div class="dialogue-speaker hisoka-name">Hisoka</div>
+      <div class="dialogue-text">"Oh? How brave... or how foolish. I haven't decided yet." <em>*chuckles*</em> "Good luck to you too... <span class="purple">${state.name}</span>."</div>
+    </div>
+    <div class="scene-text">
+      Then Hisoka leans past you and whispers something into <span class="highlight">Gon's ear</span>. You can't hear what he says. Gon's eyes go wide, but he doesn't look scared — just... focused.
+      <br><br>
+      Hisoka walks away, his card spinning between his fingers.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">${state.name}</div>
+      <div class="dialogue-text">"Gon... what did he say to you?"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"...I'll tell you later."</div>
+    </div>
+    <div class="scene-text">
+      <span class="purple">★ Hisoka whispered something to Gon. You'll find out what later...</span>
+    </div>
+    <button class="btn" onclick="sceneSatotzIntro()">Continue →</button>
+  `);
+}
+
+// Option B: Yell at him — DEATH
+function hisokaChoiceB() {
+  render(`
+    <div class="scene-art">🃏</div>
+    <div class="scene-title">A Fatal Mistake</div>
+    <div class="scene-text">
+      Something snaps inside you. Maybe it's nerves, maybe it's adrenaline, maybe it's stupidity. You step forward and shout across the tunnel.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">${state.name}</div>
+      <div class="dialogue-text">"HEY! What are you looking at?! You think you're tough?!"</div>
+    </div>
+    <div class="scene-text">
+      The tunnel goes <span class="danger">dead silent</span>. Every single applicant turns to stare at you. Killua's mouth drops open. Leorio grabs his briefcase. Kurapika reaches for his weapons.
+      <br><br>
+      Hisoka stops walking. He turns slowly. That smile... it's different now. It's <span class="danger">hungry</span>.
+    </div>
+    <div class="dialogue hisoka-dialogue">
+      <div class="dialogue-speaker hisoka-name">Hisoka</div>
+      <div class="dialogue-text">"Oh my... how <span class="purple">delightful</span>."</div>
+    </div>
+    <button class="btn btn-red" onclick="hisokaKill()">...Oh no →</button>
+  `);
+}
+
+function hisokaKill() {
+  render(`
+    <div class="scene-art">🃏</div>
+    <div class="scene-title">Death by Cards</div>
+    <div class="scene-text">
+      In a motion faster than your eyes can follow, Hisoka flicks his wrist. A fan of playing cards materializes in his hand — razor-sharp, gleaming under the tunnel lights.
+      <br><br>
+      <span class="danger">Shlk. Shlk. Shlk. Shlk.</span>
+      <br><br>
+      Four cards. Four hearts. You, Gon, Killua, and Leorio all stagger backward, a playing card embedded in each of your chests. The pain is instant and absolute.
+      <br><br>
+      Kurapika manages to deflect his card, but it doesn't matter.
+    </div>
+    <div class="dialogue hisoka-dialogue">
+      <div class="dialogue-speaker hisoka-name">Hisoka</div>
+      <div class="dialogue-text">"Hmm... unripe fruit isn't worth eating. What a waste." <em>*walks away*</em></div>
+    </div>
+    <div class="scene-text">
+      You collapse. The world goes dark. The last thing you see is Gon reaching toward you, blood on his lips.
+      <br><br>
+      <span class="danger">Never yell at Hisoka.</span>
+    </div>
+  `);
+  setTimeout(() => gameOver("Hisoka's cards pierced your hearts. Never challenge a monster you can't fight."), 2500);
+}
+
+// Option C: Ignore him
+function hisokaChoiceC() {
+  render(`
+    <div class="scene-art">🃏</div>
+    <div class="scene-title">A Wise Decision</div>
+    <div class="scene-text">
+      You force yourself to look away. Every fiber of your being tells you not to make eye contact, not to engage, not to give him a reason.
+      <br><br>
+      Hisoka walks past your group. His eyes linger on Gon for a brief moment, but he keeps moving, disappearing into the crowd.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"Smart move. People who try to act tough around Hisoka end up dead. He's not someone you mess with — not yet, anyway."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Kurapika</div>
+      <div class="dialogue-text">"He'll be a problem eventually. But for now, we focus on the exam."</div>
+    </div>
+    <div class="scene-text">
+      Nothing happened. For now, that's the best outcome you could ask for.
+    </div>
+    <button class="btn" onclick="sceneSatotzIntro()">Continue →</button>
+  `);
+}
+
+// ══════════════════════════════════════════════
+//  PHASE 1: SATOTZ AND THE MARATHON
+// ══════════════════════════════════════════════
+
+function sceneSatotzIntro() {
+  render(`
+    <div class="scene-art">🚶</div>
+    <div class="scene-title">The First Phase Begins</div>
+    <div class="scene-text">
+      A strange figure appears at the front of the tunnel. He's tall and thin, with a handlebar mustache and an expressionless face. He moves with an eerie, gliding walk — as if his feet barely touch the ground.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Satotz (Phase 1 Examiner)</div>
+      <div class="dialogue-text">"I am <span class="gold">Satotz</span>, the Phase 1 examiner. I will be your guide through the first phase of the Hunter Exam."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Satotz</div>
+      <div class="dialogue-text">"The task is simple: <span class="highlight">follow me</span>. I will lead you through this underground tunnel. You must keep up. If you fall behind... you fail."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"That's it? Just follow you? That doesn't sound so—"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Satotz</div>
+      <div class="dialogue-text">"The tunnel is <span class="danger">80 kilometers long</span>. And it goes uphill. The entire way."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"...What."</div>
+    </div>
+    <div class="scene-text">
+      Without another word, Satotz turns and begins walking. But his "walk" is faster than most people's sprints. Within seconds, the crowd erupts into a chaotic stampede of running applicants.
+    </div>
+    <button class="btn" onclick="sceneMarathon()">START RUNNING →</button>
+  `);
+}
+
+function sceneMarathon() {
+  render(`
+    <div class="scene-art">🏃‍♂️</div>
+    <div class="scene-title">The 80km Underground Marathon</div>
+    <div class="scene-text">
+      The endless tunnel stretches before you. Stairs, stairs, and more stairs — spiraling upward into the darkness. The air grows thinner. Your legs burn. Sweat pours down your face.
+      <br><br>
+      Applicants drop like flies around you. Some collapse from exhaustion. Some give up and sit down, defeated. The herd thins with every passing kilometer.
+    </div>
+    <div class="marathon-bar-outer">
+      <div class="marathon-bar-inner" id="marathon-bar"></div>
+    </div>
+    <div class="marathon-km" id="marathon-km">0 / 80 km</div>
+    <div id="marathon-events"></div>
+  `);
+  runMarathon();
+}
+
+function runMarathon() {
+  let km = 0;
+  const bar = document.getElementById('marathon-bar');
+  const kmText = document.getElementById('marathon-km');
+  const events = document.getElementById('marathon-events');
+  const milestones = {
+    20: { speaker: 'Killua', text: '"This is boring. I expected more of a challenge." *rides skateboard*', emoji: '🛹' },
+    40: { speaker: 'Leorio', text: '"I... can\'t... breathe... Why did I wear a SUIT?!"', emoji: '😰' },
+    60: { speaker: 'Gon', text: `"Don't give up, ${state.name}! We're almost there! I can feel fresh air ahead!"`, emoji: '💪' },
+    75: { speaker: 'Kurapika', text: '"The exit is close. Satotz is speeding up — this is the final push. Don\'t fall behind!"', emoji: '🏁' },
+  };
+
+  function advance() {
+    km += 5;
+    if (km > 80) km = 80;
+    bar.style.width = (km / 80 * 100) + '%';
+    kmText.textContent = km + ' / 80 km';
+
+    if (milestones[km]) {
+      const m = milestones[km];
+      const div = document.createElement('div');
+      div.className = 'dialogue fade-in';
+      div.style.maxWidth = '620px'; div.style.margin = '15px auto';
+      div.innerHTML = `
+        <div class="dialogue-speaker">${m.speaker} ${m.emoji}</div>
+        <div class="dialogue-text">${m.text}</div>
+      `;
+      events.appendChild(div);
+    }
+
+    if (km >= 80) {
+      setTimeout(() => {
+        const btn = document.createElement('div');
+        btn.className = 'fade-in';
+        btn.style.textAlign = 'center';
+        btn.style.marginTop = '20px';
+        btn.innerHTML = `
+          <div class="scene-text" style="text-align:center;">
+            <span class="highlight" style="font-size:20px;">80 / 80 km — YOU MADE IT!</span><br>
+            <span style="color: rgba(255,255,255,0.5);">Hundreds started. Dozens remain.</span>
+          </div>
+          <button class="btn btn-gold" onclick="sceneWetlandsIntro()">Exit the Tunnel →</button>
+        `;
+        events.appendChild(btn);
+      }, 600);
+      return;
+    }
+    setTimeout(advance, 800);
+  }
+
+  setTimeout(advance, 500);
+}
+
+// ══════════════════════════════════════════════
+//  MISTY WETLANDS (SWINDLER'S SWAMP)
+// ══════════════════════════════════════════════
+
+function sceneWetlandsIntro() {
+  render(`
+    <div class="scene-art fog-overlay">🌫️</div>
+    <div class="scene-title">The Milsy Wetlands — Swindler's Swamp</div>
+    <div class="scene-text">
+      You emerge from the tunnel into blinding daylight — and immediately, something feels wrong. The air is thick and damp. A heavy fog clings to the ground, reducing visibility to just a few meters.
+      <br><br>
+      Before you stretches an enormous swamp, shrouded in mist. Strange sounds echo from every direction — clicks, hisses, and the rustling of things moving through the fog.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Satotz</div>
+      <div class="dialogue-text">"Welcome to the <span class="gold">Milsy Wetlands</span>, also known as <span class="danger">Swindler's Swamp</span>. This ecosystem is home to many bizarre creatures — and every single one of them is a predator."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Satotz</div>
+      <div class="dialogue-text">"The creatures here have evolved to <span class="danger">deceive</span>. They lure humans into traps using disguises, illusions, and mimicry. If you are fooled... you will be eaten. Follow me closely and you will survive."</div>
+    </div>
+    <div class="scene-text">
+      Satotz begins walking into the fog. Your group follows. But the mist grows thicker with every step. Soon you can barely see your own hands in front of your face.
+    </div>
+    <button class="btn" onclick="sceneWetlandsFog()">Follow Satotz into the Fog →</button>
+  `);
+}
+
+function sceneWetlandsFog() {
+  render(`
+    <div class="scene-art fog-overlay">🌫️</div>
+    <div class="scene-title">Lost in the Fog</div>
+    <div class="scene-text">
+      The fog swallows everything. You can hear footsteps around you — dozens of applicants running, breathing, panicking. But you can't see any of them.
+      <br><br>
+      Then, slowly... Satotz's silhouette starts to <span class="danger">fade</span>. His figure becomes blurry, then transparent, then...
+      <br><br>
+      <span class="danger">Gone.</span>
+      <br><br>
+      You've lost sight of the examiner. The fog is too thick. You can hear voices calling out in different directions, but you have no idea which way is the right way.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"Tch... I can't see him anymore. This fog is unnatural."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"I think I can still smell him... faintly. But there are other scents too. Be careful, ${state.name}."</div>
+    </div>
+    <div class="scene-text">
+      You have to make a decision. <span class="gold">Which path do you take?</span>
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="wetlandsChoice('A')">
+        <span class="choice-letter">A</span> <strong>Follow the big group.</strong> You hear a large crowd of applicants running in one direction. Safety in numbers, right? Follow them.
+      </button>
+      <button class="choice-btn" onclick="wetlandsChoice('B')">
+        <span class="choice-letter">B</span> <strong>Follow a small group.</strong> You spot a small group of 4-5 applicants moving carefully and quietly. They seem to know what they're doing. Join them.
+      </button>
+      <button class="choice-btn" onclick="wetlandsChoice('C')">
+        <span class="choice-letter">C</span> <strong>Go on your own path.</strong> You don't trust anyone. Strike out alone — you'll find your own way through the swamp.
+      </button>
+    </div>
+  `);
+}
+
+function wetlandsChoice(choice) {
+  state.choices.push({ scene: 'wetlands', choice });
+  if (choice === 'A') wetlandsChoiceA();
+  else if (choice === 'B') wetlandsChoiceB();
+  else wetlandsChoiceC();
+}
+
+// ── Wetlands A: Big Group — SPIKE PIT ──
+function wetlandsChoiceA() {
+  render(`
+    <div class="scene-art fog-overlay">👥</div>
+    <div class="scene-title">Following the Crowd</div>
+    <div class="scene-text">
+      You sprint after the large group. There must be 30 or 40 applicants all running in the same direction. If this many people are going the same way, it must be right... right?
+      <br><br>
+      The group runs faster and faster through the fog. Voices echo all around you.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Applicant in the Crowd</div>
+      <div class="dialogue-text">"This way! I can see the examiner up ahead!"</div>
+    </div>
+    <div class="scene-text">
+      But something is wrong. The "examiner" up ahead doesn't move quite right. Its movements are jerky, puppet-like. And the ground beneath your feet is getting softer...
+      <br><br>
+      Then people start <span class="danger">disappearing</span>.
+    </div>
+    <button class="btn btn-red" onclick="wetlandsTrapA()">What's happening?! →</button>
+  `);
+}
+
+function wetlandsTrapA() {
+  render(`
+    <div class="scene-art">⚠️</div>
+    <div class="scene-title">The Pit</div>
+    <div class="scene-text">
+      The ground gives way. The "path" was a thin crust over a <span class="danger">massive cave</span> hidden beneath the swamp. One by one, applicants plunge through the false ground, screaming as they fall into the darkness below.
+      <br><br>
+      You hear the sickening sounds of impact far below. <span class="danger">Spikes</span>. The bottom of the cave is lined with razor-sharp crystallized rock formations — nature's own death trap.
+      <br><br>
+      The "examiner" ahead dissolves into fog — it was a <span class="danger">Man-faced Ape</span>, one of Swindler's Swamp's most deadly creatures, using mimicry to lure prey to their deaths.
+      <br><br>
+      The ground crumbles beneath your feet. You're falling—
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="wetlandsPitA1()">
+        <span class="choice-letter">A</span> <strong>Try to grab a ledge.</strong> Reach out for anything — a root, a rock, anything to stop your fall.
+      </button>
+      <button class="choice-btn" onclick="wetlandsPitA2()">
+        <span class="choice-letter">B</span> <strong>Accept your fate.</strong> There's nothing to grab. It's over.
+      </button>
+    </div>
+  `);
+}
+
+// Pit sub-option A: Grab ledge
+function wetlandsPitA1() {
+  // If HP already below 100 from storm, you die
+  if (state.hp < 100) {
+    render(`
+      <div class="scene-art">💀</div>
+      <div class="scene-title">Not Enough Strength</div>
+      <div class="scene-text">
+        You reach out desperately. Your fingers scrape against a root sticking out of the cave wall — and for one brief moment, you hold on.
+        <br><br>
+        But the injuries from the storm have taken their toll. Your arms are weak. Your grip falters. The root slips through your bloody fingers.
+        <br><br>
+        <span class="danger">You fall.</span>
+        <br><br>
+        If you had been at full health, you might have held on. But the damage from the storm left you too weak. The spikes below show no mercy.
+      </div>
+      <div class="scene-text" style="text-align:center;">
+        <span class="danger">The storm's damage was your undoing.</span>
+      </div>
+    `);
+    setTimeout(() => gameOver("You fell into the spike pit. The storm's damage left you too weak to hold on."), 2000);
+  } else {
+    // Full HP — survive with 1 HP
+    render(`
+      <div class="scene-art">🤏</div>
+      <div class="scene-title">Barely... Alive</div>
+      <div class="scene-text">
+        You reach out and grab a thick root jutting from the cave wall. Your body slams against the stone with brutal force. Every bone screams. But you <span class="highlight">hold on</span>.
+        <br><br>
+        Below you, the spikes glint in the faint light. Dozens of applicants weren't so lucky. You hear their final screams echoing off the cave walls.
+        <br><br>
+        With the last of your strength, you pull yourself up, hand over hand, back to the surface. You collapse on solid ground, gasping, shaking, barely conscious.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Gon (in the distance)</div>
+        <div class="dialogue-text">"${state.name}!! Over here! Follow my voice!!"</div>
+      </div>
+      <div class="scene-text">
+        You crawl toward Gon's voice. He and Killua pull you to safety.
+        <br><br>
+        <span class="danger">You survived... with 1 HP.</span>
+      </div>
+    `);
+    state.hp = 1;
+    updateHud();
+    setTimeout(() => flash('HP set to 1!', 'damage'), 500);
+    setTimeout(() => {
+      const btn = document.createElement('div');
+      btn.className = 'fade-in';
+      btn.style.textAlign = 'center';
+      btn.style.marginTop = '20px';
+      btn.innerHTML = `<button class="btn" onclick="sceneWetlandsSurvive()">Continue... barely →</button>`;
+      sceneEl().querySelector('.fade-in').appendChild(btn);
+    }, 1500);
+  }
+}
+
+// Pit sub-option B: Give up — death
+function wetlandsPitA2() {
+  render(`
+    <div class="scene-art">💀</div>
+    <div class="scene-title">The Fall</div>
+    <div class="scene-text">
+      You close your eyes. The wind rushes past your ears. The screams of falling applicants fade into silence as the ground rushes up to meet you.
+      <br><br>
+      <span class="danger">It's over.</span>
+      <br><br>
+      The Milsy Wetlands claim another victim. The Man-faced Apes will feast tonight.
+    </div>
+  `);
+  setTimeout(() => gameOver("You fell into the spike pit in Swindler's Swamp. Never follow the crowd blindly."), 2000);
+}
+
+// ── Wetlands B: Small Group — SAFE ──
+function wetlandsChoiceB() {
+  render(`
+    <div class="scene-art fog-overlay">👤👤👤</div>
+    <div class="scene-title">The Quiet Path</div>
+    <div class="scene-text">
+      You join a small group of experienced-looking applicants. They move carefully, testing the ground before each step, watching for signs of deception.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Veteran Applicant</div>
+      <div class="dialogue-text">"Keep quiet and stay low. The creatures here hunt by sound and movement. If we move carefully, we can avoid the worst of them."</div>
+    </div>
+    <div class="scene-text">
+      In the distance, you hear screams — other applicants who weren't so careful. The swamp is eating people alive. But your small group presses on, methodical and cautious.
+      <br><br>
+      After what feels like hours, the fog begins to thin. You can see trees, then grass, then open sky. The small group emerges from the wetlands together.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"${state.name}! You made it! I'm so glad you're okay!"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"Smart move sticking with a small group. The big crowd got wiped out by a Man-faced Ape that was pretending to be Satotz."</div>
+    </div>
+    <div class="scene-text">
+      You made it through unscathed.
+      <br><br>
+      <strong>Current HP: <span class="highlight">${state.hp}/${state.maxHp}</span></strong><br>
+      <span class="gold">★ Trait gained: "Swamp Survivor"</span>
+    </div>
+    <button class="btn btn-gold" onclick="sceneWetlandsSurvive()">Continue →</button>
+  `);
+}
+
+// ── Wetlands C: Alone — EATEN ──
+function wetlandsChoiceC() {
+  render(`
+    <div class="scene-art fog-overlay">🚶</div>
+    <div class="scene-title">Going Solo</div>
+    <div class="scene-text">
+      You break away from the crowd and forge your own path through the swamp. The fog wraps around you like a blanket. You can barely see three feet ahead.
+      <br><br>
+      It's quiet. Too quiet. The only sound is your own footsteps squelching through the mud.
+      <br><br>
+      Then you hear it. Heavy breathing. Not yours. Something... <span class="danger">massive</span> is right behind you.
+    </div>
+    <button class="btn btn-red" onclick="wetlandsDeathC()">Turn around →</button>
+  `);
+}
+
+function wetlandsDeathC() {
+  render(`
+    <div class="scene-art">🦒🦒🦒🦒</div>
+    <div class="scene-title">The Four-Headed Unicorn Giraffe</div>
+    <div class="scene-text">
+      You turn around slowly and find yourself face-to-face with the most horrifying creature you've ever seen.
+      <br><br>
+      It's a <span class="danger">giraffe</span> — sort of. It towers above you, easily twenty feet tall, with a body covered in slimy, pulsating scales. But instead of one head, it has <span class="danger">FOUR</span>, each on a long serpentine neck, each head sporting a single razor-sharp horn like a twisted unicorn.
+      <br><br>
+      All four heads turn to look at you simultaneously. Eight eyes. Four horns. One very, very dead Hunter applicant.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">The Four-Headed Unicorn Giraffe</div>
+      <div class="dialogue-text"><em>*all four mouths open at once, revealing rows of razor teeth*</em></div>
+    </div>
+    <div class="scene-text">
+      You try to run, but four necks are faster than two legs. The creature lunges. You don't even have time to scream.
+      <br><br>
+      <span class="danger">Never wander alone in Swindler's Swamp.</span>
+    </div>
+  `);
+  setTimeout(() => gameOver("Devoured by a Four-Headed Unicorn Giraffe. Never go alone in Swindler's Swamp."), 2500);
+}
+
+// ══════════════════════════════════════════════
+//  END OF PHASE 1
+// ══════════════════════════════════════════════
+
+function sceneWetlandsSurvive() {
+  render(`
+    <div class="scene-art">🏁</div>
+    <div class="scene-title">Phase 1 — Complete</div>
+    <div class="scene-text">
+      You emerge from the Milsy Wetlands. The fog lifts behind you like a curtain closing on a nightmare. Ahead stands Satotz, calm as ever, waiting beside a tall gate.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Satotz</div>
+      <div class="dialogue-text">"Congratulations to those of you who made it. You have passed the First Phase of the Hunter Exam. Beyond this gate lies the Second Phase."</div>
+    </div>
+    <div class="scene-text">
+      You look around. Of the hundreds who started, only a few dozen remain. Your group is intact — Gon, Killua, Leorio, Kurapika, and you.
+      ${state.hisokaWhisper ? `<br><br><span class="purple">You notice Hisoka in the crowd. He catches your eye and winks. Whatever he whispered to Gon... you still don't know.</span>` : ''}
+    </div>
+    <div class="character-row">
+      <div class="character-card"><div class="char-emoji">⭐</div><div class="char-name">${state.name}</div><div class="char-role">HP: ${state.hp}/${state.maxHp}</div></div>
+      <div class="character-card"><div class="char-emoji">🧑‍🎣</div><div class="char-name">Gon</div><div class="char-role">Ally</div></div>
+      <div class="character-card"><div class="char-emoji">⚡</div><div class="char-name">Killua</div><div class="char-role">Ally</div></div>
+      <div class="character-card"><div class="char-emoji">👔</div><div class="char-name">Leorio</div><div class="char-role">Ally</div></div>
+      <div class="character-card"><div class="char-emoji">🔴</div><div class="char-name">Kurapika</div><div class="char-role">Ally</div></div>
+    </div>
+    <div class="scene-text" style="text-align:center; margin-top: 20px;">
+      <span class="gold" style="font-size: 20px; font-family: 'Cinzel', serif;">— End of Phase 1 Prototype —</span>
+      <br><br>
+      <span style="color: rgba(255,255,255,0.5);">Phase 2 continues in the next update...</span>
+    </div>
+    <div style="display:flex; gap:12px; justify-content:center; margin-top:20px; flex-wrap:wrap;">
+      <button class="btn btn-gold" onclick="showSummary()">View Journey Summary</button>
+      <button class="btn" onclick="sceneTitle()">Play Again</button>
+    </div>
+  `);
+}
+
+// ══════════════════════════════════════════════
+//  SUMMARY
+// ══════════════════════════════════════════════
+
+function showSummary() {
+  const stormC = state.choices.find(c => c.scene === 'storm');
+  let stormDesc = 'N/A';
+  if (stormC) {
+    if (stormC.choice === 'A') stormDesc = 'Ignored Gon — died in the storm (restarted)';
+    else if (stormC.choice === 'B') stormDesc = 'Warned the ship — saved lives, took light damage';
+    else stormDesc = 'Prepared with supplies — no damage taken';
+  }
+  const hisokaC = state.choices.find(c => c.scene === 'hisoka');
+  let hisokaDesc = 'N/A';
+  if (hisokaC) {
+    if (hisokaC.choice === 'A') hisokaDesc = 'Said hello — Hisoka whispered to Gon (mystery!)';
+    else if (hisokaC.choice === 'B') hisokaDesc = 'Yelled at Hisoka — killed by cards (restarted)';
+    else hisokaDesc = 'Ignored Hisoka — stayed safe';
+  }
+  const wetC = state.choices.find(c => c.scene === 'wetlands');
+  let wetDesc = 'N/A';
+  if (wetC) {
+    if (wetC.choice === 'A') wetDesc = 'Followed the big group — fell into spike pit';
+    else if (wetC.choice === 'B') wetDesc = 'Followed a small group — survived safely';
+    else wetDesc = 'Went alone — eaten by Four-Headed Unicorn Giraffe (restarted)';
+  }
+
+  render(`
+    <div class="scene-art">📜</div>
+    <div class="scene-title">Journey Summary</div>
+    <div style="max-width:500px; margin:0 auto; text-align:left;">
+      <div class="dialogue" style="margin-bottom:12px;">
+        <div class="dialogue-speaker">Hunter Name</div>
+        <div class="dialogue-text">${state.name}</div>
+      </div>
+      <div class="dialogue" style="margin-bottom:12px;">
+        <div class="dialogue-speaker">Final Health</div>
+        <div class="dialogue-text">${state.hp} / ${state.maxHp} HP</div>
+      </div>
+      <div class="dialogue" style="margin-bottom:12px;">
+        <div class="dialogue-speaker">Allies</div>
+        <div class="dialogue-text">${state.allies.filter((v,i,a) => a.indexOf(v) === i).join(', ')}</div>
+      </div>
+      <div class="dialogue" style="margin-bottom:12px;">
+        <div class="dialogue-speaker">Storm Decision</div>
+        <div class="dialogue-text">${stormDesc}</div>
+      </div>
+      <div class="dialogue" style="margin-bottom:12px;">
+        <div class="dialogue-speaker">Hisoka Encounter</div>
+        <div class="dialogue-text">${hisokaDesc}</div>
+      </div>
+      <div class="dialogue" style="margin-bottom:12px;">
+        <div class="dialogue-speaker">Wetlands Path</div>
+        <div class="dialogue-text">${wetDesc}</div>
+      </div>
+      ${state.inventory.length > 0 ? `
+      <div class="dialogue" style="margin-bottom:12px;">
+        <div class="dialogue-speaker">Inventory</div>
+        <div class="dialogue-text">${state.inventory.join(', ')}</div>
+      </div>` : ''}
+    </div>
+    <div style="margin-top:24px;">
+      <button class="btn btn-gold" onclick="sceneTitle()">Play Again</button>
+    </div>
+  `);
+}
+
+// ── Start ──
+sceneTitle();
+</script>
+</body>
+</html>
