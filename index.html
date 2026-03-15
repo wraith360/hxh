@@ -162,6 +162,46 @@
     background: rgba(231,76,60,0.1);
   }
 
+  /* ── Read Aloud Button ── */
+  .tts-btn {
+    padding: 6px 14px; font-family: 'Rajdhani', sans-serif; font-weight: 700;
+    font-size: 11px; letter-spacing: 1px; text-transform: uppercase;
+    border: 1px solid rgba(46,204,64,0.4); border-radius: 4px;
+    background: transparent; color: rgba(46,204,64,0.6);
+    cursor: pointer; transition: all 0.3s;
+  }
+  .tts-btn:hover {
+    border-color: var(--green-accent); color: var(--green-accent);
+    background: rgba(46,204,64,0.1);
+  }
+  .tts-btn.speaking {
+    border-color: var(--gold); color: var(--gold);
+    background: rgba(240,192,64,0.1);
+    animation: pulse 1.5s ease infinite;
+  }
+
+  /* ── Voice Picker ── */
+  .voice-option {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 18px; border: 2px solid rgba(255,255,255,0.15);
+    border-radius: 8px; cursor: pointer; transition: all 0.3s;
+    margin-bottom: 10px; max-width: 500px; margin-left: auto; margin-right: auto;
+  }
+  .voice-option:hover { border-color: var(--green-accent); background: rgba(46,204,64,0.05); }
+  .voice-option.selected { border-color: var(--gold); background: rgba(240,192,64,0.1); }
+  .voice-option .voice-icon { font-size: 28px; flex-shrink: 0; }
+  .voice-option .voice-info { text-align: left; }
+  .voice-option .voice-name { font-weight: 700; font-size: 16px; color: var(--white); }
+  .voice-option .voice-desc { font-size: 13px; color: rgba(255,255,255,0.5); margin-top: 2px; }
+  .speed-options { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+  .speed-btn {
+    padding: 8px 16px; border: 2px solid rgba(255,255,255,0.15); border-radius: 6px;
+    background: transparent; color: rgba(255,255,255,0.7); cursor: pointer;
+    font-family: 'Rajdhani', sans-serif; font-weight: 600; font-size: 14px; transition: all 0.3s;
+  }
+  .speed-btn:hover { border-color: var(--green-accent); color: var(--green-accent); }
+  .speed-btn.selected { border-color: var(--gold); color: var(--gold); background: rgba(240,192,64,0.1); }
+
   /* ── Story Text ── */
   .scene-art {
     font-size: clamp(40px, 8vw, 80px); margin-bottom: 20px;
@@ -334,6 +374,17 @@
     border-radius: 10px; transition: width 2s ease; width: 0%;
   }
   .marathon-km { text-align: center; font-weight: 700; color: var(--green-accent); font-size: 16px; margin-top: 6px; }
+
+  /* ── Checklist styles ── */
+  .checklist { max-width: 500px; margin: 0 auto; text-align: left; }
+  .checklist-section { margin-bottom: 18px; }
+  .checklist-header { font-family: 'Cinzel', serif; font-size: 16px; color: var(--gold); margin-bottom: 8px; border-bottom: 1px solid rgba(240,192,64,0.3); padding-bottom: 4px; }
+  .checklist-item { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 15px; color: rgba(255,255,255,0.7); }
+  .checklist-item.completed { color: var(--green-accent); }
+  .checklist-item.current { color: var(--white); font-weight: 600; }
+  .check-box { width: 20px; height: 20px; border: 2px solid rgba(255,255,255,0.3); border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
+  .checklist-item.completed .check-box { border-color: var(--green-accent); color: var(--green-accent); }
+  .checklist-item.current .check-box { border-color: var(--gold); color: var(--gold); animation: pulse 1.5s ease infinite; }
 </style>
 </head>
 <body>
@@ -357,6 +408,9 @@
     <div class="hud-item">
       <span class="hud-label">Phase</span>
       <span class="hud-value" id="hud-scene">—</span>
+    </div>
+    <div class="hud-item">
+      <button class="tts-btn" id="tts-btn" onclick="toggleReadAloud()">🔊 Read</button>
     </div>
     <div class="hud-item">
       <button class="forfeit-btn" onclick="confirmForfeit()">Forfeit</button>
@@ -385,6 +439,139 @@
   }
 })();
 
+// ── Text-to-Speech System ──
+let ttsActive = false;
+let ttsSpeaking = false;
+let ttsSpeedMultiplier = 1.0;
+let ttsVoiceType = 'unique'; // 'unique', 'single_m', 'single_f'
+
+// Character voice profiles — distinct pitch/rate combos
+const charVoicesUnique = {
+  'Gon':      { pitch: 1.45, rate: 1.05 },
+  'Killua':   { pitch: 1.2,  rate: 1.15 },
+  'Kurapika': { pitch: 1.0,  rate: 0.9  },
+  'Leorio':   { pitch: 0.7,  rate: 1.0  },
+  'Mr. Leorio': { pitch: 0.7, rate: 1.0 },
+  'Hisoka':   { pitch: 0.85, rate: 0.75 },
+  'Netero':   { pitch: 0.6,  rate: 0.85 },
+  'Satotz':   { pitch: 0.9,  rate: 0.8  },
+  'Hanzo':    { pitch: 0.95, rate: 1.05 },
+  'Bodoro':   { pitch: 0.65, rate: 0.85 },
+  'Illumi':   { pitch: 0.8,  rate: 0.7  },
+  'Lippo':    { pitch: 0.85, rate: 0.95 },
+  'Narrator': { pitch: 1.0,  rate: 0.95 },
+};
+const charVoicesSingleM = { default: { pitch: 0.9, rate: 1.0 } };
+const charVoicesSingleF = { default: { pitch: 1.3, rate: 1.0 } };
+
+const charVoices = charVoicesUnique;
+
+function getVoiceForChar(name) {
+  if (ttsVoiceType === 'single_m') return { pitch: 0.9, rate: 1.0 };
+  if (ttsVoiceType === 'single_f') return { pitch: 1.3, rate: 1.0 };
+  // Unique voices — check exact match first
+  if (charVoicesUnique[name]) return charVoicesUnique[name];
+  // Check partial match (e.g. "Leorio 😰" or "Satotz (Phase 1 Examiner)")
+  for (const key of Object.keys(charVoicesUnique)) {
+    if (name.includes(key)) return charVoicesUnique[key];
+  }
+  return charVoicesUnique['Narrator'];
+}
+
+function toggleReadAloud() {
+  const btn = document.getElementById('tts-btn');
+  if (ttsSpeaking) {
+    // Stop speaking
+    speechSynthesis.cancel();
+    ttsSpeaking = false;
+    ttsActive = false;
+    btn.textContent = '🔊 Read';
+    btn.classList.remove('speaking');
+    return;
+  }
+  ttsActive = true;
+  btn.textContent = '⏹ Stop';
+  btn.classList.add('speaking');
+  readCurrentScene();
+}
+
+function readCurrentScene() {
+  speechSynthesis.cancel();
+  const scene = document.getElementById('scene');
+  if (!scene) return;
+
+  // Collect all readable elements in order
+  const elements = scene.querySelectorAll('.scene-title, .scene-text, .dialogue');
+  const queue = [];
+
+  elements.forEach(el => {
+    if (el.classList.contains('dialogue')) {
+      const speaker = el.querySelector('.dialogue-speaker');
+      const text = el.querySelector('.dialogue-text');
+      if (speaker && text) {
+        const speakerName = speaker.textContent.replace(/[^\w\s.()]/g, '').trim();
+        const cleanText = text.textContent.trim();
+        if (cleanText) {
+          queue.push({ speaker: speakerName, text: cleanText });
+        }
+      }
+    } else {
+      const cleanText = el.textContent.trim();
+      if (cleanText) {
+        queue.push({ speaker: 'Narrator', text: cleanText });
+      }
+    }
+  });
+
+  if (queue.length === 0) return;
+
+  let idx = 0;
+  function speakNext() {
+    if (!ttsActive || idx >= queue.length) {
+      ttsSpeaking = false;
+      ttsActive = false;
+      const btn = document.getElementById('tts-btn');
+      if (btn) { btn.textContent = '🔊 Read'; btn.classList.remove('speaking'); }
+      return;
+    }
+
+    const item = queue[idx];
+    const voice = getVoiceForChar(item.speaker);
+
+    // If it's a character, announce who's speaking first
+    let fullText = item.text;
+    if (item.speaker !== 'Narrator' && item.speaker !== '') {
+      // Replace the player name in speaker with "You" for narration clarity
+      const displaySpeaker = (state.name && item.speaker.includes(state.name)) ? 'You' : item.speaker;
+      if (displaySpeaker !== 'You') {
+        fullText = item.speaker.split('(')[0].trim() + ' says: ' + item.text;
+      }
+    }
+
+    const utter = new SpeechSynthesisUtterance(fullText);
+    utter.pitch = voice.pitch;
+    utter.rate = voice.rate * ttsSpeedMultiplier;
+    utter.volume = 1;
+
+    utter.onend = () => {
+      idx++;
+      speakNext();
+    };
+    utter.onerror = () => {
+      idx++;
+      speakNext();
+    };
+
+    ttsSpeaking = true;
+    speechSynthesis.speak(utter);
+  }
+
+  speakNext();
+}
+
+// Stop TTS when navigating to a new scene
+const originalRender = null;
+
 // ── Game State ──
 const state = {
   name: '',
@@ -396,7 +583,8 @@ const state = {
   choices: [],
   warnedPeople: 0,
   hisokaWhisper: false,
-  stormChoice: ''
+  stormChoice: '',
+  groupBroken: false
 };
 
 const $ = sel => document.querySelector(sel);
@@ -444,6 +632,14 @@ function addItem(item) {
 }
 
 function render(html) {
+  // Stop any ongoing TTS when scene changes
+  if (ttsSpeaking || ttsActive) {
+    speechSynthesis.cancel();
+    ttsSpeaking = false;
+    ttsActive = false;
+    const btn = document.getElementById('tts-btn');
+    if (btn) { btn.textContent = '🔊 Read'; btn.classList.remove('speaking'); }
+  }
   sceneEl().innerHTML = '';
   const wrapper = document.createElement('div');
   wrapper.className = 'fade-in';
@@ -515,9 +711,174 @@ function startGame() {
   state.hp = 100; state.inventory = []; state.allies = [];
   state.choices = []; state.warnedPeople = 0;
   state.hisokaWhisper = false; state.stormChoice = '';
+  state.groupBroken = false;
+  state.marathonSkipped = false;
   state.phase = 'Prologue';
   showHud(); updateHud();
-  sceneWhaleIsland();
+  sceneTutorial();
+}
+
+function sceneTutorial() {
+  render(`
+    <div class="scene-art">📖</div>
+    <div class="scene-title">How to Play</div>
+    <div class="scene-text">
+      Welcome, <span class="highlight">${state.name}</span>! Before you begin your Hunter Exam journey, here's what you need to know.
+    </div>
+    <div class="dialogue" style="margin-bottom:12px;">
+      <div class="dialogue-speaker">❤️ Health Points (HP)</div>
+      <div class="dialogue-text">You start with <span class="highlight">100 HP</span>. Bad decisions will cost you HP. If it hits zero, you're done — game over. Choose wisely to stay alive.</div>
+    </div>
+    <div class="dialogue" style="margin-bottom:12px;">
+      <div class="dialogue-speaker">🧭 Choices Matter</div>
+      <div class="dialogue-text">Throughout the exam, you'll face <span class="highlight">multiple-choice decisions</span>. Some are safe, some are risky, and some are <span class="danger">deadly</span>. Every choice shapes your story — and some branch into even more choices.</div>
+    </div>
+    <div class="dialogue" style="margin-bottom:12px;">
+      <div class="dialogue-speaker">🎒 Healing Items</div>
+      <div class="dialogue-text">If your HP drops below 100, you may find <span class="highlight">healing items</span> along the way. These will restore some HP, but you can never go above 100. Stay healthy!</div>
+    </div>
+    <div class="dialogue" style="margin-bottom:12px;">
+      <div class="dialogue-speaker">🔊 Read Aloud</div>
+      <div class="dialogue-text">See the <span class="highlight">🔊 Read</span> button in the top-right? Click it on any scene and the game will read all the dialogue and narration out loud to you! Each character has their own unique voice — Gon sounds energetic, Killua sounds cool, Mr. Leorio sounds deep, and Hisoka sounds... creepy. Click <span class="highlight">⏹ Stop</span> to stop it at any time.</div>
+    </div>
+    <div class="dialogue" style="margin-bottom:12px;">
+      <div class="dialogue-speaker">🏳️ Forfeit Button</div>
+      <div class="dialogue-text">Next to the Read button is the <span class="danger">Forfeit</span> button. You can restart the entire exam at any time if you want a fresh start. But be careful — there's no undo!</div>
+    </div>
+    <div class="dialogue" style="margin-bottom:12px;">
+      <div class="dialogue-speaker">📜 Journey Summary</div>
+      <div class="dialogue-text">At the end, you'll see a summary of every major decision you made. Try different paths to see all the outcomes!</div>
+    </div>
+    <div class="scene-text" style="margin-top:16px;">
+      <span class="gold">Tip:</span> Pay attention to what characters say — their advice could save your life. And remember... not everyone in the Hunter Exam is your friend.
+    </div>
+    <button class="btn btn-gold" onclick="sceneChecklist()">Next →</button>
+  `);
+}
+
+function sceneChecklist() {
+  render(`
+    <div class="scene-art">📋</div>
+    <div class="scene-title">Your Hunter Exam</div>
+    <div class="scene-text">
+      The Hunter Exam consists of <span class="highlight">5 phases</span>. Survive them all to earn your Hunter License. Here's what lies ahead — and some personal goals to strive for.
+    </div>
+    <div class="checklist">
+      <div class="checklist-section">
+        <div class="checklist-header">Exam Phases</div>
+        <div class="checklist-item current"><div class="check-box">→</div> Prologue — Whale Island & The Voyage</div>
+        <div class="checklist-item"><div class="check-box"></div> Phase 1 — The 80km Marathon & Swindler's Swamp</div>
+        <div class="checklist-item"><div class="check-box"></div> Phase 2 — The Gourmet Hunters</div>
+        <div class="checklist-item"><div class="check-box"></div> Phase 3 — Trick Tower</div>
+        <div class="checklist-item"><div class="check-box"></div> Phase 4 — Zevil Island (Badge Hunt)</div>
+        <div class="checklist-item"><div class="check-box"></div> Phase 5 — The Final Phase</div>
+      </div>
+      <div class="checklist-section">
+        <div class="checklist-header">Personal Objectives</div>
+        <div class="checklist-item"><div class="check-box">☐</div> Make allies — befriend Gon, Killua, Kurapika & Mr. Leorio</div>
+        <div class="checklist-item"><div class="check-box">☐</div> Survive a Hisoka encounter</div>
+        <div class="checklist-item"><div class="check-box">☐</div> Keep your HP above 50 at all times</div>
+        <div class="checklist-item"><div class="check-box">☐</div> Collect at least 3 healing items</div>
+        <div class="checklist-item"><div class="check-box">☐</div> Hold the group together through a crisis</div>
+        <div class="checklist-item"><div class="check-box">☐</div> Finish with 100 HP</div>
+      </div>
+    </div>
+    <div class="scene-text" style="margin-top:16px;">
+      <span class="gold">Good luck, ${state.name}.</span> The Hunter Exam begins now.
+    </div>
+    <button class="btn btn-gold" onclick="sceneVoiceSettings()">Next →</button>
+  `);
+}
+
+function sceneVoiceSettings() {
+  render(`
+    <div class="scene-art">🔊</div>
+    <div class="scene-title">Voice Settings</div>
+    <div class="scene-text">
+      You can have the game <span class="highlight">read scenes aloud</span> using the 🔊 Read button in the top-right. Pick a voice style and reading speed below. You can change these anytime by coming back here, or just skip this if you prefer to read.
+    </div>
+
+    <div class="checklist-header" style="max-width:500px; margin:0 auto 12px; text-align:left;">Voice Style</div>
+
+    <div class="voice-option ${ttsVoiceType === 'unique' ? 'selected' : ''}" onclick="pickVoice('unique')">
+      <div class="voice-icon">🎭</div>
+      <div class="voice-info">
+        <div class="voice-name">Unique Voices</div>
+        <div class="voice-desc">Each character gets their own pitch and speed — Gon is high and energetic, Hisoka is low and creepy, Mr. Leorio is deep and loud</div>
+      </div>
+    </div>
+
+    <div class="voice-option ${ttsVoiceType === 'single_m' ? 'selected' : ''}" onclick="pickVoice('single_m')">
+      <div class="voice-icon">🗣️</div>
+      <div class="voice-info">
+        <div class="voice-name">Single Voice (Deeper)</div>
+        <div class="voice-desc">One consistent deeper voice reads everything — simpler and easier to follow</div>
+      </div>
+    </div>
+
+    <div class="voice-option ${ttsVoiceType === 'single_f' ? 'selected' : ''}" onclick="pickVoice('single_f')">
+      <div class="voice-icon">💬</div>
+      <div class="voice-info">
+        <div class="voice-name">Single Voice (Higher)</div>
+        <div class="voice-desc">One consistent higher-pitched voice reads everything — clean and clear</div>
+      </div>
+    </div>
+
+    <div class="checklist-header" style="max-width:500px; margin:20px auto 12px; text-align:left;">Reading Speed</div>
+
+    <div class="speed-options">
+      <button class="speed-btn ${ttsSpeedMultiplier === 0.5 ? 'selected' : ''}" onclick="pickSpeed(0.5)">0.5x</button>
+      <button class="speed-btn ${ttsSpeedMultiplier === 0.75 ? 'selected' : ''}" onclick="pickSpeed(0.75)">0.75x</button>
+      <button class="speed-btn ${ttsSpeedMultiplier === 1.0 ? 'selected' : ''}" onclick="pickSpeed(1.0)">Normal</button>
+      <button class="speed-btn ${ttsSpeedMultiplier === 1.25 ? 'selected' : ''}" onclick="pickSpeed(1.25)">1.25x</button>
+      <button class="speed-btn ${ttsSpeedMultiplier === 1.5 ? 'selected' : ''}" onclick="pickSpeed(1.5)">1.5x</button>
+      <button class="speed-btn ${ttsSpeedMultiplier === 1.75 ? 'selected' : ''}" onclick="pickSpeed(1.75)">1.75x</button>
+      <button class="speed-btn ${ttsSpeedMultiplier === 2.0 ? 'selected' : ''}" onclick="pickSpeed(2.0)">2x</button>
+    </div>
+
+    <div id="voice-preview" style="text-align:center; margin-top:18px;">
+      <button class="btn" style="font-size:14px; padding:8px 20px;" onclick="previewVoice()">▶ Preview Voice</button>
+    </div>
+
+    <div style="margin-top:24px;">
+      <button class="btn btn-gold" onclick="sceneWhaleIsland()">Begin the Exam →</button>
+    </div>
+  `);
+}
+
+function pickVoice(type) {
+  ttsVoiceType = type;
+  sceneVoiceSettings();
+}
+
+function pickSpeed(speed) {
+  ttsSpeedMultiplier = speed;
+  sceneVoiceSettings();
+}
+
+function previewVoice() {
+  speechSynthesis.cancel();
+  const lines = [
+    { speaker: 'Gon', text: "I'm Gon! I'm going to find my dad!" },
+    { speaker: 'Killua', text: "This exam is so boring." },
+    { speaker: 'Leorio', text: "It's MR. Leorio!" },
+    { speaker: 'Hisoka', text: "Oh my. How delightful." },
+  ];
+
+  let idx = 0;
+  function next() {
+    if (idx >= lines.length) return;
+    const line = lines[idx];
+    const voice = getVoiceForChar(line.speaker);
+    const utter = new SpeechSynthesisUtterance(line.speaker + ' says: ' + line.text);
+    utter.pitch = voice.pitch;
+    utter.rate = voice.rate * ttsSpeedMultiplier;
+    utter.volume = 1;
+    utter.onend = () => { idx++; next(); };
+    utter.onerror = () => { idx++; next(); };
+    speechSynthesis.speak(utter);
+  }
+  next();
 }
 
 // ══════════════════════════════════════════════
@@ -1224,8 +1585,53 @@ function sceneMarathon() {
     </div>
     <div class="marathon-km" id="marathon-km">0 / 80 km</div>
     <div id="marathon-events"></div>
+    <div style="text-align:center; margin-top:12px;">
+      <button class="btn" id="marathon-skip" style="font-size:13px; padding:6px 18px; opacity:0.6;" onclick="skipMarathon()">Skip ⏩</button>
+    </div>
   `);
   runMarathon();
+}
+
+function skipMarathon() {
+  state.marathonSkipped = true;
+  const bar = document.getElementById('marathon-bar');
+  const kmText = document.getElementById('marathon-km');
+  const events = document.getElementById('marathon-events');
+  const skipBtn = document.getElementById('marathon-skip');
+  if (skipBtn) skipBtn.remove();
+  if (bar) bar.style.width = '100%';
+  if (kmText) kmText.textContent = '80 / 80 km';
+  if (events) events.innerHTML = '';
+
+  // Apply the healing pickup if HP < max
+  if (state.hp < state.maxHp) {
+    heal(15); addItem('🥤 Energy Drink'); addItem('🍫 Protein Bar');
+  }
+
+  // Show the finish immediately
+  if (events) {
+    events.innerHTML = `
+      <div class="dialogue fade-in" style="max-width:620px; margin:15px auto;">
+        <div class="dialogue-speaker">Killua 🛹</div>
+        <div class="dialogue-text">"This is boring. I expected more of a challenge." *rides skateboard*</div>
+      </div>
+      <div class="dialogue fade-in" style="max-width:620px; margin:15px auto;">
+        <div class="dialogue-speaker">Leorio 😰</div>
+        <div class="dialogue-text">"I... can't... breathe... Why did I wear a SUIT?!"</div>
+      </div>
+      <div class="dialogue fade-in" style="max-width:620px; margin:15px auto;">
+        <div class="dialogue-speaker">Leorio 😤</div>
+        <div class="dialogue-text">"It's... MR... Leorio...!" *gasping for air*</div>
+      </div>
+      <div class="fade-in" style="text-align:center; margin-top:20px;">
+        <div class="scene-text" style="text-align:center;">
+          <span class="highlight" style="font-size:20px;">80 / 80 km — YOU MADE IT!</span><br>
+          <span style="color: rgba(255,255,255,0.5);">Hundreds started. Dozens remain.</span>
+        </div>
+        <button class="btn btn-gold" onclick="sceneWetlandsIntro()">Exit the Tunnel →</button>
+      </div>
+    `;
+  }
 }
 
 function runMarathon() {
@@ -1243,6 +1649,7 @@ function runMarathon() {
   };
 
   function advance() {
+    if (state.marathonSkipped) return;
     km += 5;
     if (km > 80) km = 80;
     bar.style.width = (km / 80 * 100) + '%';
@@ -1272,6 +1679,7 @@ function runMarathon() {
         events.appendChild(div);
         if (m.followUp) {
           setTimeout(() => {
+            if (state.marathonSkipped) return;
             const fu = document.createElement('div');
             fu.className = 'dialogue fade-in';
             fu.style.maxWidth = '620px'; fu.style.margin = '15px auto';
@@ -1281,6 +1689,7 @@ function runMarathon() {
         }
         if (m.correction) {
           setTimeout(() => {
+            if (state.marathonSkipped) return;
             const cr = document.createElement('div');
             cr.className = 'dialogue fade-in';
             cr.style.maxWidth = '620px'; cr.style.margin = '15px auto';
@@ -1292,7 +1701,10 @@ function runMarathon() {
     }
 
     if (km >= 80) {
+      const skipBtn = document.getElementById('marathon-skip');
+      if (skipBtn) skipBtn.remove();
       setTimeout(() => {
+        if (state.marathonSkipped) return;
         const btn = document.createElement('div');
         btn.className = 'fade-in';
         btn.style.textAlign = 'center';
@@ -1613,9 +2025,538 @@ function sceneWetlandsSurvive() {
       <div class="character-card"><div class="char-emoji">👔</div><div class="char-name">Leorio</div><div class="char-role">Ally</div></div>
       <div class="character-card"><div class="char-emoji">🔴</div><div class="char-name">Kurapika</div><div class="char-role">Ally</div></div>
     </div>
-    <button class="btn btn-gold" onclick="scenePhase2Intro()">Proceed to Phase 2 →</button>
+    <button class="btn btn-gold" onclick="${state.hisokaWhisper ? 'sceneWhisperReveal()' : 'scenePhase2Intro()'}">${state.hisokaWhisper ? 'Something feels wrong...' : 'Proceed to Phase 2 →'}</button>
   `);
   if (state.hp < state.maxHp) { heal(25); addItem('🌿 Healing Herbs'); }
+}
+
+// ══════════════════════════════════════════════
+//  HISOKA WHISPER REVEAL — GROUP BREAKS APART
+// ══════════════════════════════════════════════
+
+function sceneWhisperReveal() {
+  state.groupBroken = true;
+  state.rallied = { gon: false, killua: false, leorio: false, kurapika: false };
+  render(`
+    <div class="scene-art">🃏</div>
+    <div class="scene-title">The Whisper</div>
+    <div class="scene-text">
+      As the group rests near the gate, waiting for Phase 2 to begin, you notice Gon sitting alone. He's staring at his hands. His usual energy is... gone.
+      <br><br>
+      You walk over.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">${state.name}</div>
+      <div class="dialogue-text">"Gon... you've been quiet since the tunnel. What did Hisoka whisper to you?"</div>
+    </div>
+    <div class="scene-text">
+      A long silence. Then Gon looks up. His eyes are different — <span class="purple">sharper</span>, more focused, like something inside him just shifted.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"He said... <span class="purple">'Your friends are going to hold you back. If you want to find your father, you'll have to leave them behind. I'll be watching to see what you choose.'</span>"</div>
+    </div>
+    <button class="btn" onclick="sceneWhisperReaction()">...</button>
+  `);
+}
+
+function sceneWhisperReaction() {
+  render(`
+    <div class="scene-art">💔</div>
+    <div class="scene-title">The Fracture</div>
+    <div class="scene-text">
+      The words hang in the air like poison. Everyone heard. Nobody moves.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"Hold him back? ...Tch." <em>*stands up and shoves his hands in his pockets*</em> "If that's how it is, maybe I should just do this thing solo. I only came because I was bored anyway."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"WHAT?! You think we're dead weight?! I didn't cross an ocean and run 80 kilometers to be called a burden!" <em>*slams his briefcase down*</em> "Fine! MR. LEORIO can pass this exam WITHOUT any of you!"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Kurapika</div>
+      <div class="dialogue-text">"...Hisoka is manipulating us. This is exactly what he wants." <em>*pauses*</em> "But maybe... we do each have our own reasons for being here. Maybe it's better if I focus on mine alone."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"I... I didn't say I agreed with him! I just—"</div>
+    </div>
+    <div class="scene-text">
+      But it's too late. Killua has already walked away. Leorio storms off to the other side of the clearing. Kurapika turns and leans against a tree, eyes closed. Gon sits down and hugs his knees.
+      <br><br>
+      Your group has <span class="danger">fallen apart</span>.
+      <br><br>
+      In the distance, you can barely make out a figure watching from the shadows — <span class="purple">Hisoka</span>, shuffling his cards, smiling.
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="whisperResponse('confront')">
+        <span class="choice-letter">A</span> <strong>This is Hisoka's game.</strong> He wanted this. You need to fix it before Phase 2 starts.
+      </button>
+      <button class="choice-btn" onclick="whisperResponse('give_space')">
+        <span class="choice-letter">B</span> <strong>Give everyone space.</strong> They need time to cool down. You'll talk to them one by one.
+      </button>
+      <button class="choice-btn" onclick="whisperResponse('speech')">
+        <span class="choice-letter">C</span> <strong>Stand up and speak.</strong> Say something to the whole group right now, before they scatter too far.
+      </button>
+    </div>
+  `);
+}
+
+function whisperResponse(choice) {
+  state.choices.push({ scene: 'whisperResponse', choice });
+  if (choice === 'confront') {
+    render(`
+      <div class="scene-art">😠</div>
+      <div class="scene-title">Seeing Through the Trick</div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"Don't you see what's happening?! Hisoka WANTED this! He whispered that to Gon because he knew it would tear us apart! We're playing right into his hands!"</div>
+      </div>
+      <div class="scene-text">
+        Gon looks up. Kurapika opens one eye. Killua pauses mid-step but doesn't turn around. Leorio is too far away to hear.
+        <br><br>
+        Your words reached some of them... but not all. You'll need to talk to each person individually.
+      </div>
+      <button class="btn" onclick="sceneRallyHub()">Go talk to them →</button>
+    `);
+  } else if (choice === 'give_space') {
+    render(`
+      <div class="scene-art">⏳</div>
+      <div class="scene-title">Patience</div>
+      <div class="scene-text">
+        You sit down and wait. Five minutes. Ten minutes. The silence is heavy.
+        <br><br>
+        Nobody comes back on their own. If anything, they've moved further apart. You can see Killua sitting on top of a rock, Leorio pacing angrily, Kurapika reading under a tree, and Gon still curled up.
+        <br><br>
+        Space alone won't fix this. You need to go to them.
+      </div>
+      <button class="btn" onclick="sceneRallyHub()">Go talk to them →</button>
+    `);
+  } else {
+    render(`
+      <div class="scene-art">📢</div>
+      <div class="scene-title">A Speech</div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"EVERYONE STOP! Listen to me for one second!"</div>
+      </div>
+      <div class="scene-text">
+        Your voice echoes across the clearing. Even some other exam applicants turn to look. Gon lifts his head. Kurapika glances over. Killua stops.
+        <br><br>
+        But Leorio keeps walking.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"We didn't survive the marathon, the fog, and every trap this exam threw at us just to let one creepy magician's words break us apart! Hisoka doesn't get to decide who we are!"</div>
+      </div>
+      <div class="scene-text">
+        Killua turns around. A tiny smirk on his face.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Killua</div>
+        <div class="dialogue-text">"...Not bad. But you're still gonna need to talk to Leorio. He's not listening."</div>
+      </div>
+      <div class="scene-text">
+        Your speech got through to most of them, but each person still needs a personal word. Time to bring this team back together.
+      </div>
+      <button class="btn" onclick="sceneRallyHub()">Go talk to them →</button>
+    `);
+  }
+}
+
+function sceneRallyHub() {
+  const r = state.rallied;
+  const done = r.gon && r.killua && r.leorio && r.kurapika;
+  if (done) return sceneGroupReunited();
+
+  const remaining = [];
+  if (!r.gon) remaining.push('<button class="choice-btn" onclick="rallyGon()"><span class="choice-letter">🧑‍🎣</span> <strong>Talk to Gon.</strong> He\'s sitting alone, staring at the ground.</button>');
+  if (!r.killua) remaining.push('<button class="choice-btn" onclick="rallyKillua()"><span class="choice-letter">⚡</span> <strong>Talk to Killua.</strong> He\'s perched on a rock, looking bored.</button>');
+  if (!r.leorio) remaining.push('<button class="choice-btn" onclick="rallyLeorio()"><span class="choice-letter">👔</span> <strong>Talk to Leorio.</strong> He\'s pacing back and forth, muttering to himself.</button>');
+  if (!r.kurapika) remaining.push('<button class="choice-btn" onclick="rallyKurapika()"><span class="choice-letter">🔴</span> <strong>Talk to Kurapika.</strong> He\'s leaning against a tree with his eyes closed.</button>');
+
+  const ralliedNames = [];
+  if (r.gon) ralliedNames.push('Gon ✓');
+  if (r.killua) ralliedNames.push('Killua ✓');
+  if (r.leorio) ralliedNames.push('Mr. Leorio ✓');
+  if (r.kurapika) ralliedNames.push('Kurapika ✓');
+
+  render(`
+    <div class="scene-art">🔗</div>
+    <div class="scene-title">Bring the Group Back</div>
+    <div class="scene-text">
+      Phase 2 is about to begin, and your team is scattered. You need to talk to each of them and convince them to stick together.
+      ${ralliedNames.length > 0 ? '<br><br><span class="highlight">Rallied:</span> ' + ralliedNames.join(', ') : ''}
+      <br><br>
+      Who do you talk to next?
+    </div>
+    <div class="choices">
+      ${remaining.join('')}
+    </div>
+  `);
+}
+
+function rallyGon() {
+  render(`
+    <div class="scene-art">🧑‍🎣</div>
+    <div class="scene-title">Gon</div>
+    <div class="scene-text">
+      You find Gon sitting with his knees pulled to his chest. He doesn't look up when you approach.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">${state.name}</div>
+      <div class="dialogue-text">"Gon. Hey. Look at me."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"...What if he's right? What if I am holding you all back? Everyone got hurt in the wetlands. Leorio almost collapsed during the marathon. What if you'd all be better off without—"</div>
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="rallyGonChoice('remind')">
+        <span class="choice-letter">A</span> <strong>Remind him why you're here.</strong> "Gon, none of us would have MADE it here without you."
+      </button>
+      <button class="choice-btn" onclick="rallyGonChoice('hisoka')">
+        <span class="choice-letter">B</span> <strong>Turn it on Hisoka.</strong> "That's exactly what Hisoka wants you to think. Don't let him win."
+      </button>
+      <button class="choice-btn" onclick="rallyGonChoice('father')">
+        <span class="choice-letter">C</span> <strong>Talk about his father.</strong> "Your dad left on HIS own. You don't have to be like him."
+      </button>
+    </div>
+  `);
+}
+
+function rallyGonChoice(choice) {
+  state.choices.push({ scene: 'rallyGon', choice });
+  let response = '';
+  if (choice === 'remind') {
+    response = `
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"Gon, who noticed the storm before anyone else? Who figured out the path in the wetlands? Who caught a fish bigger than a boat with a fishing rod? That was YOU. We're not here despite you — we're here BECAUSE of you."</div>
+      </div>
+      <div class="scene-text">
+        Gon's eyes widen. Then, slowly, that familiar spark comes back. A small grin tugs at the corner of his mouth.
+      </div>
+    `;
+  } else if (choice === 'hisoka') {
+    response = `
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"Hisoka told you that because he's SCARED of what our group can do together. If we were weak, he wouldn't have bothered. Think about it — why would he waste his breath on someone who doesn't matter?"</div>
+      </div>
+      <div class="scene-text">
+        Gon goes quiet. Then his jaw sets. That dangerous, determined look you've seen before — it's back.
+      </div>
+    `;
+  } else {
+    response = `
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"Your father left everyone behind to be a Hunter. And yeah, he became legendary. But Gon... you came here to FIND him. Not to become him. You don't have to walk alone to be strong."</div>
+      </div>
+      <div class="scene-text">
+        Gon stares at you. His eyes glisten. Then he stands up and wipes his face with his sleeve.
+      </div>
+    `;
+  }
+
+  render(`
+    <div class="scene-art">🧑‍🎣</div>
+    <div class="scene-title">Reaching Gon</div>
+    ${response}
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"...You're right. I'm sorry, ${state.name}. Hisoka got in my head. But I'm not going anywhere." <em>*clenches fist*</em> "Let's pass this exam. Together."</div>
+    </div>
+    <div class="scene-text">
+      <span class="highlight">Gon has rejoined the group.</span>
+    </div>
+    <button class="btn btn-gold" onclick="state.rallied.gon=true; sceneRallyHub()">Continue →</button>
+  `);
+}
+
+function rallyKillua() {
+  render(`
+    <div class="scene-art">⚡</div>
+    <div class="scene-title">Killua</div>
+    <div class="scene-text">
+      Killua is sitting on top of a boulder, tossing a pebble up and catching it. He doesn't look upset — he looks <em>indifferent</em>. And somehow, that's worse.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">${state.name}</div>
+      <div class="dialogue-text">"Killua. We need you."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"No you don't. I came to this exam because I was bored. Not to make friends. Not to be part of a team. If Gon thinks I'm holding him back, then—"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">${state.name}</div>
+      <div class="dialogue-text">"Gon never said that. Hisoka did."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"..." <em>*stops tossing the pebble*</em></div>
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="rallyKilluaChoice('challenge')">
+        <span class="choice-letter">A</span> <strong>Challenge him.</strong> "Running away? That doesn't sound like someone who got bored of everything because it was too easy."
+      </button>
+      <button class="choice-btn" onclick="rallyKilluaChoice('friend')">
+        <span class="choice-letter">B</span> <strong>Be real with him.</strong> "Gon's your first real friend. Don't throw that away because of some magician."
+      </button>
+    </div>
+  `);
+}
+
+function rallyKilluaChoice(choice) {
+  state.choices.push({ scene: 'rallyKillua', choice });
+  let response = '';
+  if (choice === 'challenge') {
+    response = `
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"You're telling me the kid who was raised as an assassin, who walked into the Hunter Exam for FUN, is gonna run away because somebody said something mean? That's the most boring thing you could do."</div>
+      </div>
+      <div class="scene-text">
+        Killua blinks. Then bursts out laughing.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Killua</div>
+        <div class="dialogue-text">"Okay, okay. Fair point. That was pretty good, ${state.name}."</div>
+      </div>
+    `;
+  } else {
+    response = `
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"Killua... when's the last time you had people who actually wanted you around? Not because they were scared of you. Not because of your family. Because they LIKE you."</div>
+      </div>
+      <div class="scene-text">
+        Killua's expression changes. Just for a second — a flash of vulnerability behind those sharp eyes. He hates that you're right.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Killua</div>
+        <div class="dialogue-text">"...You're annoying, you know that?" <em>*hops off the rock*</em> "Fine. But if this group thing gets lame, I'm out."</div>
+      </div>
+    `;
+  }
+
+  render(`
+    <div class="scene-art">⚡</div>
+    <div class="scene-title">Reaching Killua</div>
+    ${response}
+    <div class="scene-text">
+      <span class="highlight">Killua has rejoined the group.</span>
+    </div>
+    <button class="btn btn-gold" onclick="state.rallied.killua=true; sceneRallyHub()">Continue →</button>
+  `);
+}
+
+function rallyLeorio() {
+  render(`
+    <div class="scene-art">👔</div>
+    <div class="scene-title">Mr. Leorio</div>
+    <div class="scene-text">
+      Leorio is pacing in circles, waving his arms and arguing with nobody. His briefcase is on the ground and his tie is loosened. He's fired up.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"Dead weight?! ME?! I ran that entire marathon! I survived the swamp! I crossed an ocean on a boat during a HURRICANE! And some — some CLOWN with face paint gets to say I'm holding people back?!"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">${state.name}</div>
+      <div class="dialogue-text">"Leorio—"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"IT'S <span class="gold">MR.</span> LEORIO!"</div>
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="rallyLeorioChoice('doctor')">
+        <span class="choice-letter">A</span> <strong>Remind him of his dream.</strong> "Mr. Leorio, you're here to become a doctor and save people. Are you really going to let Hisoka take that from you?"
+      </button>
+      <button class="choice-btn" onclick="rallyLeorioChoice('respect')">
+        <span class="choice-letter">B</span> <strong>Give him respect.</strong> "Mr. Leorio, nobody here thinks you're dead weight. We need your medical skills."
+      </button>
+      <button class="choice-btn" onclick="rallyLeorioChoice('anger')">
+        <span class="choice-letter">C</span> <strong>Channel his anger.</strong> "You're mad? GOOD. Use that energy in Phase 2 instead of wasting it here."
+      </button>
+    </div>
+  `);
+}
+
+function rallyLeorioChoice(choice) {
+  state.choices.push({ scene: 'rallyLeorio', choice });
+  let response = '';
+  if (choice === 'doctor') {
+    response = `
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"Mr. Leorio, you told me you wanted to become a doctor. You want to help people who can't afford treatment. That's why you're here. Not for Hisoka. Not for Gon. For your friend who didn't make it. Are you really going to quit now?"</div>
+      </div>
+      <div class="scene-text">
+        Leorio freezes. His jaw clenches. For a moment you see something behind the anger — <em>pain</em>. Real pain. The kind that drives someone to cross oceans.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text">"...You're right." <em>*picks up his briefcase*</em> "Pietro didn't die so I could throw a tantrum in some forest."</div>
+      </div>
+    `;
+  } else if (choice === 'respect') {
+    response = `
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"Mr. Leorio, who patched us up after the marathon? Who carried extra supplies on the boat? Who keeps this group from falling apart when things get real? That's YOU. We literally need you to survive."</div>
+      </div>
+      <div class="scene-text">
+        Leorio stops pacing. He straightens his tie. Then clears his throat.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text">"Well... when you put it like that..." <em>*adjusts briefcase*</em> "I suppose Mr. Leorio DOES keep things running around here."</div>
+      </div>
+    `;
+  } else {
+    response = `
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"Mr. Leorio, look at you! You're FIRED UP! You've got more energy right now than you had during the marathon! Imagine channeling all of that into Phase 2 instead of yelling at trees!"</div>
+      </div>
+      <div class="scene-text">
+        Leorio stops. He looks at his clenched fists. Then back at you. Then he actually laughs.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text">"HA! You've got a point there, ${state.name}. All right, fine! But I'm channeling this energy into CRUSHING Phase 2!"</div>
+      </div>
+    `;
+  }
+
+  render(`
+    <div class="scene-art">👔</div>
+    <div class="scene-title">Reaching Mr. Leorio</div>
+    ${response}
+    <div class="scene-text">
+      <span class="highlight">Mr. Leorio has rejoined the group.</span>
+    </div>
+    <button class="btn btn-gold" onclick="state.rallied.leorio=true; sceneRallyHub()">Continue →</button>
+  `);
+}
+
+function rallyKurapika() {
+  render(`
+    <div class="scene-art">🔴</div>
+    <div class="scene-title">Kurapika</div>
+    <div class="scene-text">
+      Kurapika is standing apart from everyone, arms crossed, eyes closed. He looks calm on the surface, but there's a tension in his shoulders. He's been thinking — and whatever he's decided, it's pulling him away from the group.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">${state.name}</div>
+      <div class="dialogue-text">"Kurapika. You don't really think we should split up, do you?"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Kurapika</div>
+      <div class="dialogue-text">"I think... Hisoka said what he said to destabilize us. I know it's a manipulation tactic. But that doesn't mean he's entirely wrong. Each of us has different goals. My goal is to retrieve my clan's eyes. I can't afford distractions."</div>
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="rallyKurapikaChoice('logic')">
+        <span class="choice-letter">A</span> <strong>Use his own logic.</strong> "You just said it yourself — it's a manipulation tactic. Why are you falling for something you already identified?"
+      </button>
+      <button class="choice-btn" onclick="rallyKurapikaChoice('strength')">
+        <span class="choice-letter">B</span> <strong>Argue strength in numbers.</strong> "The Phantom Troupe has 13 members. They work as a team. If your enemy uses teamwork, shouldn't you?"
+      </button>
+    </div>
+  `);
+}
+
+function rallyKurapikaChoice(choice) {
+  state.choices.push({ scene: 'rallyKurapika', choice });
+  let response = '';
+  if (choice === 'logic') {
+    response = `
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"You literally JUST said Hisoka was manipulating us. You identified the tactic. You analyzed it. And then you fell for it anyway. That doesn't sound like the Kurapika I know."</div>
+      </div>
+      <div class="scene-text">
+        Kurapika opens his eyes. For a moment, you see a flash of something — annoyance? No. <em>Respect.</em>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Kurapika</div>
+        <div class="dialogue-text">"...I see your point. It seems my emotions clouded my judgment. You're sharper than I gave you credit for, ${state.name}."</div>
+      </div>
+    `;
+  } else {
+    response = `
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"The Phantom Troupe — the people who took your clan's eyes — they operate as a group of thirteen. They're one of the most dangerous organizations in the world. And they do it through TEAMWORK. If your enemy has a team, you need one too."</div>
+      </div>
+      <div class="scene-text">
+        Kurapika's eyes widen slightly. He hadn't thought of it that way.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Kurapika</div>
+        <div class="dialogue-text">"That is... a surprisingly valid argument. If the Troupe's strength comes from their unity, then isolating myself would only make me weaker against them."</div>
+      </div>
+    `;
+  }
+
+  render(`
+    <div class="scene-art">🔴</div>
+    <div class="scene-title">Reaching Kurapika</div>
+    ${response}
+    <div class="dialogue">
+      <div class="dialogue-speaker">Kurapika</div>
+      <div class="dialogue-text">"Very well. I'll stay. But ${state.name} — if there ever comes a time when my path diverges from the group... I hope you'll understand."</div>
+    </div>
+    <div class="scene-text">
+      <span class="highlight">Kurapika has rejoined the group.</span>
+    </div>
+    <button class="btn btn-gold" onclick="state.rallied.kurapika=true; sceneRallyHub()">Continue →</button>
+  `);
+}
+
+function sceneGroupReunited() {
+  state.groupBroken = false;
+  render(`
+    <div class="scene-art">🤝</div>
+    <div class="scene-title">Together Again</div>
+    <div class="scene-text">
+      One by one, they gather back. Gon. Killua. Mr. Leorio. Kurapika. And you — the one who brought them all back together.
+      <br><br>
+      The five of you stand in a circle. For a moment, nobody says anything. Then Gon grins.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"I'm sorry, everyone. I should have never let Hisoka's words get to me."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"Tch. Don't get sappy." <em>*smirks*</em> "But yeah... this group isn't bad."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"NOBODY messes with Mr. Leorio's team! You hear that, Hisoka?! NOBODY!"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Kurapika</div>
+      <div class="dialogue-text">"${state.name}... thank you. You held us together when we couldn't hold ourselves."</div>
+    </div>
+    <div class="scene-text">
+      You glance toward the shadows where Hisoka was watching. He's gone. But you could swear you hear a faint chuckle on the wind.
+      <br><br>
+      <span class="purple">Hisoka's plan failed. The group is stronger than ever.</span>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"Oh — ${state.name}? What Hisoka said to me... I know his game now. He wanted me to fight him. He said I'd be <span class="purple">'worth fighting when I bloom.'</span> But he doesn't get to decide when I'm ready. WE do."</div>
+    </div>
+    <button class="btn btn-gold" onclick="scenePhase2Intro()">Proceed to Phase 2 →</button>
+  `);
 }
 
 // ══════════════════════════════════════════════
@@ -3488,17 +4429,1443 @@ function towerComplete() {
       <div class="character-card"><div class="char-emoji">👔</div><div class="char-name">Mr. Leorio</div><div class="char-role">Ally</div></div>
       <div class="character-card"><div class="char-emoji">🔴</div><div class="char-name">Kurapika</div><div class="char-role">Ally</div></div>
     </div>
-    <div class="scene-text" style="text-align:center; margin-top: 20px;">
-      <span class="gold" style="font-size: 20px; font-family: 'Cinzel', serif;">— End of Phase 3 —</span>
-      <br><br>
-      <span style="color: rgba(255,255,255,0.5);">Phase 4: Zevil Island coming next...</span>
-    </div>
-    <div style="display:flex; gap:12px; justify-content:center; margin-top:20px; flex-wrap:wrap;">
-      <button class="btn btn-gold" onclick="showSummary()">View Journey Summary</button>
-      <button class="btn" onclick="sceneTitle()">Play Again</button>
-    </div>
+    <button class="btn btn-gold" onclick="scenePhase4Intro()">Proceed to Phase 4 →</button>
   `);
   if (state.hp < state.maxHp) { heal(20); addItem('🩹 Mr. Leorio\'s Medical Kit'); }
+}
+
+// ══════════════════════════════════════════════
+//  PHASE 4: ZEVIL ISLAND — BADGE HUNT
+// ══════════════════════════════════════════════
+
+function scenePhase4Intro() {
+  state.phase = 'Phase 4';
+  updateHud();
+  render(`
+    <div class="scene-art">🏝️</div>
+    <div class="scene-title">Phase 4 — Zevil Island</div>
+    <div class="scene-text">
+      The remaining applicants are escorted to an airship. Inside, the atmosphere is tense. Everyone eyes each other — allies and enemies alike.
+      <br><br>
+      A man in a dark suit steps forward. His name tag reads <span class="highlight">Lippo — Phase 4 Examiner</span>.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Lippo</div>
+      <div class="dialogue-text">"Congratulations on passing Trick Tower. Now comes the real test. Phase 4 is a <span class="highlight">manhunt</span>."</div>
+    </div>
+    <div class="scene-text">
+      He holds up a small box. Inside are numbered cards.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Lippo</div>
+      <div class="dialogue-text">"Each of you will draw a card. The number on your card is your <span class="gold">target</span>. You must steal their badge to pass. You also need to keep your own badge. In total, you need <span class="highlight">6 points</span> to pass: 3 for your own badge, 3 for your target's badge."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"So we're hunting each other?! That's insane!"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Kurapika</div>
+      <div class="dialogue-text">"It's <span class="gold">Mr.</span>— wait, he said it right that time."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"...Thank you, Kurapika."</div>
+    </div>
+    <button class="btn btn-gold" onclick="sceneBadgeDraw()">Draw Your Card →</button>
+  `);
+}
+
+function sceneBadgeDraw() {
+  state.targetBadge = '#198';
+  state.ownBadge = true;
+  state.targetBadgeObtained = false;
+  state.extraBadges = 0;
+  render(`
+    <div class="scene-art">🎴</div>
+    <div class="scene-title">The Draw</div>
+    <div class="scene-text">
+      You reach into the box and pull out a card. You flip it over, careful not to let anyone see.
+      <br><br>
+      Your target is: <span class="gold" style="font-size:24px; font-family:'Cinzel',serif;">#198</span>
+      <br><br>
+      You don't recognize the number. But someone out there is wearing it — and you need their badge.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"Don't show anyone your card. From this point on, <span class="danger">everyone is a potential enemy</span> — even other applicants who aren't your target. Someone might be hunting YOU."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"I got my target. I know exactly who it is." <em>*stares out the window with a determined look*</em></div>
+    </div>
+    <div class="scene-text">
+      You notice Gon glancing toward <span class="purple">Hisoka</span>, who is sitting alone at the back of the airship, shuffling his cards. Your stomach drops. Gon's target is Hisoka.
+      <br><br>
+      The airship descends toward a dense, jungle-covered island surrounded by mist.
+    </div>
+    <button class="btn btn-gold" onclick="sceneIslandLanding()">Land on Zevil Island →</button>
+  `);
+}
+
+function sceneIslandLanding() {
+  render(`
+    <div class="scene-art">🌴</div>
+    <div class="scene-title">Zevil Island</div>
+    <div class="scene-text">
+      The applicants are dropped off one by one, at timed intervals, onto different parts of the island. When your turn comes, you leap from the airship into a thick jungle canopy.
+      <br><br>
+      The air is humid and heavy. Vines hang like curtains. Birds screech in the distance. You can't see more than thirty feet in any direction.
+      <br><br>
+      You have <span class="highlight">7 days</span> on this island to collect 6 points worth of badges.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">${state.name} (thinking)</div>
+      <div class="dialogue-text">"Okay. I need to find #198 and take their badge. But I also need to make sure nobody takes mine. What's my strategy?"</div>
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="islandStrategy('hunt')">
+        <span class="choice-letter">A</span> <strong>Go on the offensive.</strong> Start tracking your target immediately. The sooner you find them, the less time others have to find you.
+      </button>
+      <button class="choice-btn" onclick="islandStrategy('camp')">
+        <span class="choice-letter">B</span> <strong>Set up camp first.</strong> Find a safe, hidden spot. Observe the island's layout. Let others exhaust themselves hunting.
+      </button>
+      <button class="choice-btn" onclick="islandStrategy('allies')">
+        <span class="choice-letter">C</span> <strong>Find your friends.</strong> Regroup with Gon, Killua, Kurapika, and Mr. Leorio. There's strength in numbers, even in a manhunt.
+      </button>
+    </div>
+  `);
+}
+
+function islandStrategy(choice) {
+  state.choices.push({ scene: 'islandStrategy', choice });
+  if (choice === 'hunt') {
+    render(`
+      <div class="scene-art">🔍</div>
+      <div class="scene-title">The Hunt Begins</div>
+      <div class="scene-text">
+        You move through the jungle with purpose, checking every rustle in the bushes. For hours you track footprints, broken branches, and other signs of movement.
+        <br><br>
+        By midday, you spot someone through the trees — a nervous-looking man crouching by a stream, constantly looking over his shoulder. You can just barely make out the number on his badge: <span class="gold">#198</span>.
+        <br><br>
+        That's your target. But he's not alone. Another applicant is lurking in the trees behind him — someone else is hunting him too.
+      </div>
+      <button class="btn" onclick="sceneTargetFound()">Assess the situation →</button>
+    `);
+  } else if (choice === 'camp') {
+    render(`
+      <div class="scene-art">⛺</div>
+      <div class="scene-title">Setting Up</div>
+      <div class="scene-text">
+        You find a small cave hidden behind a waterfall. It's perfect — nearly invisible from the outside, with fresh water and a clear view of the surrounding area.
+        <br><br>
+        You spend the first day gathering food and studying the terrain. On the second day, from your vantage point, you spot your target — <span class="gold">#198</span> — moving along a trail below.
+        <br><br>
+        But you also notice someone else trailing him. Another hunter is after the same badge.
+      </div>
+      <button class="btn" onclick="sceneTargetFound()">Make your move →</button>
+    `);
+  } else {
+    render(`
+      <div class="scene-art">🤝</div>
+      <div class="scene-title">Regrouping</div>
+      <div class="scene-text">
+        You use the signals your group established during the earlier phases — bird calls and marked trees. Within a few hours, you find Kurapika, who found Leorio.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text">"${state.name}! Thank goodness. This island is crawling with maniacs! I almost got ambushed by some guy with needles!"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"Leorio—"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text">"MR.!"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"...Mr. Leorio. Have you seen my target? Number 198?"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Kurapika</div>
+        <div class="dialogue-text">"Actually, I saw someone matching that number heading east along the river. But be careful — I saw another applicant following him."</div>
+      </div>
+      <div class="scene-text">
+        With your friends' intel, you head east. Sure enough, you spot <span class="gold">#198</span> — and the other hunter stalking him from the trees.
+      </div>
+      <button class="btn" onclick="sceneTargetFound()">Assess the situation →</button>
+    `);
+  }
+}
+
+function sceneTargetFound() {
+  render(`
+    <div class="scene-art">🎯</div>
+    <div class="scene-title">Target Spotted</div>
+    <div class="scene-text">
+      Your target, <span class="gold">#198</span>, is crouched by the riverbank, filling a water bottle. He's anxious — keeps looking around. He knows someone is after him.
+      <br><br>
+      In the trees, about twenty meters away, you spot the other hunter — a tall, muscular applicant with a bow. He's drawing an arrow, aiming at #198.
+      <br><br>
+      If you don't act now, the other hunter will take your target's badge first. But if you rush in, you might expose yourself.
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="targetApproach('rush')">
+        <span class="choice-letter">A</span> <strong>Rush in now.</strong> Sprint out of cover and grab #198's badge before the archer can act.
+      </button>
+      <button class="choice-btn" onclick="targetApproach('distract')">
+        <span class="choice-letter">B</span> <strong>Create a distraction.</strong> Throw a rock to spook both of them, then move in during the chaos.
+      </button>
+      <button class="choice-btn" onclick="targetApproach('wait')">
+        <span class="choice-letter">C</span> <strong>Let the archer strike first.</strong> Wait for the archer to attack, then steal the badge from whichever one wins.
+      </button>
+    </div>
+  `);
+}
+
+function targetApproach(choice) {
+  state.choices.push({ scene: 'targetApproach', choice });
+  if (choice === 'rush') {
+    takeDamage(15);
+    render(`
+      <div class="scene-art">💨</div>
+      <div class="scene-title">A Bold Move</div>
+      <div class="scene-text">
+        You explode out of the bushes. #198 screams and stumbles backward. You dive for his badge —
+        <br><br>
+        <span class="highlight">GOT IT!</span>
+        <br><br>
+        But the archer sees his chance slipping away. He redirects his aim — at YOU. An arrow grazes your shoulder as you roll away.
+      </div>
+      <div class="scene-text">
+        <span class="danger">-15 HP!</span> The arrow cut deep. But you have the badge.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text"><em>*clutching shoulder*</em> "Worth it..."</div>
+      </div>
+      <div class="scene-text">
+        <span class="gold">You obtained Target Badge #198! (+3 points)</span>
+      </div>
+      <button class="btn btn-gold" onclick="state.targetBadgeObtained=true; sceneIslandDay3()">Continue →</button>
+    `);
+  } else if (choice === 'distract') {
+    render(`
+      <div class="scene-art">🪨</div>
+      <div class="scene-title">Misdirection</div>
+      <div class="scene-text">
+        You grab a heavy rock and hurl it into the river. <em>SPLASH!</em>
+        <br><br>
+        #198 panics and runs. The archer flinches and loses his shot. In the chaos, you circle around and intercept #198 on the path.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"I'm sorry about this. But I need your badge."</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">#198</div>
+        <div class="dialogue-text">"P-please! I'll give it to you! Just don't hurt me!"</div>
+      </div>
+      <div class="scene-text">
+        He hands over his badge willingly, trembling. You almost feel bad. Almost.
+        <br><br>
+        <span class="gold">You obtained Target Badge #198! (+3 points)</span>
+      </div>
+      <button class="btn btn-gold" onclick="state.targetBadgeObtained=true; sceneIslandDay3()">Continue →</button>
+    `);
+  } else {
+    render(`
+      <div class="scene-art">🏹</div>
+      <div class="scene-title">The Patient Hunter</div>
+      <div class="scene-text">
+        You wait. The archer fires — a tranquilizer dart, not an arrow. #198 drops instantly, unconscious.
+        <br><br>
+        The archer jumps down and starts searching #198's pockets for the badge. He finds it and holds it up triumphantly.
+        <br><br>
+        But he doesn't notice you creeping up behind him.
+      </div>
+      <div class="choices">
+        <button class="choice-btn" onclick="stealFromArcher('sneak')">
+          <span class="choice-letter">A</span> <strong>Pickpocket him.</strong> Carefully steal the badge from his back pocket while he celebrates.
+        </button>
+        <button class="choice-btn" onclick="stealFromArcher('confront')">
+          <span class="choice-letter">B</span> <strong>Confront him.</strong> "That badge belongs to me. Hand it over."
+        </button>
+      </div>
+    `);
+  }
+}
+
+function stealFromArcher(choice) {
+  state.choices.push({ scene: 'archerSteal', choice });
+  if (choice === 'sneak') {
+    render(`
+      <div class="scene-art">🤫</div>
+      <div class="scene-title">Sleight of Hand</div>
+      <div class="scene-text">
+        You creep up silently. The archer is busy removing #198's other belongings. Your fingers close around the badge in his back pocket and you slip it out without a sound.
+        <br><br>
+        You're ten meters away before he even realizes it's gone.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Archer</div>
+        <div class="dialogue-text">"Wait — WHERE'S THE BADGE?! I just had it! WHERE IS IT?!"</div>
+      </div>
+      <div class="scene-text">
+        You're already gone.
+        <br><br>
+        <span class="gold">You obtained Target Badge #198! (+3 points)</span>
+      </div>
+      <button class="btn btn-gold" onclick="state.targetBadgeObtained=true; sceneIslandDay3()">Continue →</button>
+    `);
+  } else {
+    takeDamage(10);
+    render(`
+      <div class="scene-art">⚔️</div>
+      <div class="scene-title">Confrontation</div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"That badge. #198. He's MY target. Hand it over."</div>
+      </div>
+      <div class="scene-text">
+        The archer whirls around, shocked. Then he grins.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Archer</div>
+        <div class="dialogue-text">"Come and take it."</div>
+      </div>
+      <div class="scene-text">
+        A brief struggle. He's strong, but you're faster. He lands a solid punch to your ribs (<span class="danger">-10 HP</span>), but you manage to wrench the badge from his grip and sprint into the jungle.
+        <br><br>
+        He doesn't follow. One badge isn't worth chasing into unknown territory.
+        <br><br>
+        <span class="gold">You obtained Target Badge #198! (+3 points)</span>
+      </div>
+      <button class="btn btn-gold" onclick="state.targetBadgeObtained=true; sceneIslandDay3()">Continue →</button>
+    `);
+  }
+}
+
+function sceneIslandDay3() {
+  render(`
+    <div class="scene-art">🌅</div>
+    <div class="scene-title">Day 3 — The Island Changes</div>
+    <div class="scene-text">
+      You've got your target's badge. That's 3 points plus your own 3 — you have <span class="highlight">6 points</span>. Enough to pass.
+      <br><br>
+      But the island has changed. The remaining applicants are getting desperate. Alliances are forming and breaking. Traps are everywhere. You hear screams in the distance.
+      <br><br>
+      As you make camp for the night, you hear rustling nearby.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">??? (voice from the dark)</div>
+      <div class="dialogue-text">"Hey... it's me."</div>
+    </div>
+    <div class="scene-text">
+      It's <span class="highlight">Gon</span>. He stumbles into your campfire light. He's bruised, muddy, and breathing hard — but he's smiling. In his hand is a playing card... and a badge.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"I did it, ${state.name}. I got Hisoka's badge."</div>
+    </div>
+    <button class="btn" onclick="sceneGonStory()">How?! →</button>
+  `);
+}
+
+function sceneGonStory() {
+  render(`
+    <div class="scene-art">🃏</div>
+    <div class="scene-title">Gon vs. Hisoka</div>
+    <div class="scene-text">
+      Gon tells you everything. How he spent two days studying Hisoka's movements. How he used his fishing rod to snatch the badge off Hisoka's belt. How Hisoka caught him — but instead of fighting back, he <em>let Gon keep it</em>.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"He said... <span class="purple">'You've earned it. Now get stronger. The next time we meet, I won't hold back.'</span>"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">${state.name}</div>
+      <div class="dialogue-text">"That's terrifying, Gon."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"I know! Isn't it exciting?!"</div>
+    </div>
+    <div class="scene-text">
+      ...That's Gon for you.
+      <br><br>
+      But there's a problem. While Gon was focused on Hisoka, someone stole <span class="danger">Gon's own badge</span>. He has Hisoka's badge (3 points) but lost his own (3 points). He's short.
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="gonBadgeProblem('give')">
+        <span class="choice-letter">A</span> <strong>Give Gon one of your extra badges.</strong> If you earned any extra, share the wealth. That's what friends do.
+      </button>
+      <button class="choice-btn" onclick="gonBadgeProblem('hunt')">
+        <span class="choice-letter">B</span> <strong>Help Gon hunt for a new badge.</strong> Team up and find another applicant to take a badge from.
+      </button>
+      <button class="choice-btn" onclick="gonBadgeProblem('track')">
+        <span class="choice-letter">C</span> <strong>Track down whoever stole Gon's badge.</strong> Find the thief and get it back. Nobody steals from your friend.
+      </button>
+    </div>
+  `);
+}
+
+function gonBadgeProblem(choice) {
+  state.choices.push({ scene: 'gonBadge', choice });
+  if (choice === 'give') {
+    render(`
+      <div class="scene-art">🤝</div>
+      <div class="scene-title">A True Friend</div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"Here, Gon. Take this."</div>
+      </div>
+      <div class="scene-text">
+        You hold out the extra badge you picked up during the chaos.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Gon</div>
+        <div class="dialogue-text">"What? No way! I can't take YOUR badge, ${state.name}!"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"It's not my target badge — it's an extra. 1 point. Combined with Hisoka's badge, you just need two more points from anyone. That's way easier than finding your stolen badge on a jungle island."</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Gon</div>
+        <div class="dialogue-text">"...Thank you." <em>*grins*</em> "I'll pay you back, ${state.name}. I promise."</div>
+      </div>
+      <div class="scene-text">
+        <span class="highlight">Gon's odds just got a lot better.</span>
+      </div>
+      <button class="btn btn-gold" onclick="sceneIslandDay5()">Day 5 →</button>
+    `);
+  } else if (choice === 'hunt') {
+    render(`
+      <div class="scene-art">🎯</div>
+      <div class="scene-title">The Hunt Together</div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"Come on. We'll find someone. Together, we're faster and smarter than anyone on this island."</div>
+      </div>
+      <div class="scene-text">
+        You and Gon spend the next day tracking a careless applicant who left obvious trails — broken branches, discarded food wrappers, and even a small campfire still smoldering.
+        <br><br>
+        By sunset, you find him asleep against a tree. Gon uses his fishing rod to pluck the badge right off his chest without waking him.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Gon</div>
+        <div class="dialogue-text"><em>*holding badge up, whispering*</em> "Got it!"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text"><em>*whispering back*</em> "Now let's get out of here before he wakes up."</div>
+      </div>
+      <div class="scene-text">
+        <span class="highlight">Gon got a badge. One step closer.</span>
+      </div>
+      <button class="btn btn-gold" onclick="sceneIslandDay5()">Day 5 →</button>
+    `);
+  } else {
+    takeDamage(10);
+    render(`
+      <div class="scene-art">🕵️</div>
+      <div class="scene-title">Tracking the Thief</div>
+      <div class="scene-text">
+        You and Gon follow the tracks of whoever stole his badge. The trail leads deeper into the jungle — into darker, denser territory.
+        <br><br>
+        After hours of tracking, you find the culprit: a sneaky, wiry applicant who specializes in traps. Before you can react, a net drops from the trees!
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Gon</div>
+        <div class="dialogue-text">"${state.name}, look out!"</div>
+      </div>
+      <div class="scene-text">
+        Gon shoves you aside but gets tangled in the net himself. You tumble down a slope, scraping your arm on the rocks (<span class="danger">-10 HP</span>).
+        <br><br>
+        But from the ground, you spot the thief's hiding spot. You grab a vine and swing up, knocking the thief off his perch. Gon's badge falls from his jacket.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text"><em>*catching the badge*</em> "GON! I got it!"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Gon</div>
+        <div class="dialogue-text"><em>*still tangled in net*</em> "Awesome! Can you also... get me down?"</div>
+      </div>
+      <div class="scene-text">
+        <span class="highlight">Gon's badge recovered!</span>
+      </div>
+      <button class="btn btn-gold" onclick="sceneIslandDay5()">Day 5 →</button>
+    `);
+  }
+}
+
+function sceneIslandDay5() {
+  render(`
+    <div class="scene-art">⚡</div>
+    <div class="scene-title">Day 5 — A Dangerous Night</div>
+    <div class="scene-text">
+      Two days left. You and Gon have regrouped with the others at a cliffside camp. Everyone shares their stories.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Kurapika</div>
+      <div class="dialogue-text">"I obtained my target's badge through negotiation. He was injured and I offered medical supplies in exchange."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"I WRESTLED mine! The guy was big but Mr. Leorio is BIGGER! Well... taller, at least."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"I just walked up to mine and took it. He didn't even see me coming." <em>*yawns*</em> "This phase is boring."</div>
+    </div>
+    <div class="scene-text">
+      But the peace doesn't last. That night, while your group sleeps in shifts, you're on watch. And you hear something. Footsteps. Multiple people. Moving in formation.
+      <br><br>
+      A group of <span class="danger">three applicants</span> is approaching your camp. They've banded together to steal badges from sleeping targets.
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="nightAmbush('wake')">
+        <span class="choice-letter">A</span> <strong>Wake everyone.</strong> Alert the whole group immediately. Fight them together.
+      </button>
+      <button class="choice-btn" onclick="nightAmbush('trap')">
+        <span class="choice-letter">B</span> <strong>Set a quick trap.</strong> Use vines and loose rocks to create a tripwire before they arrive.
+      </button>
+      <button class="choice-btn" onclick="nightAmbush('bluff')">
+        <span class="choice-letter">C</span> <strong>Bluff them.</strong> Step out of the shadows alone and make them think your group is bigger and stronger than it is.
+      </button>
+    </div>
+  `);
+}
+
+function nightAmbush(choice) {
+  state.choices.push({ scene: 'nightAmbush', choice });
+  if (choice === 'wake') {
+    render(`
+      <div class="scene-art">⚔️</div>
+      <div class="scene-title">United Defense</div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text"><em>*hissing*</em> "Everyone! Wake up! We've got company!"</div>
+      </div>
+      <div class="scene-text">
+        Your group snaps awake. Killua is on his feet instantly — he probably wasn't even asleep. Gon grabs his fishing rod. Kurapika draws his weapons. Leorio raises his briefcase like a shield.
+        <br><br>
+        The three attackers emerge from the trees and freeze. They expected sleeping targets. Instead, they find five wide-awake, battle-tested applicants staring them down.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Killua</div>
+        <div class="dialogue-text"><em>*cracking knuckles*</em> "So. You guys wanna do this?"</div>
+      </div>
+      <div class="scene-text">
+        The attackers exchange looks. Then they turn and run.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text">"YEAH, YOU BETTER RUN! NOBODY MESSES WITH MR. LEORIO'S CREW!"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Killua</div>
+        <div class="dialogue-text">"...Did you just call us your crew?"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text">"I SAID WHAT I SAID."</div>
+      </div>
+      <button class="btn btn-gold" onclick="sceneIslandDay7()">Day 7 →</button>
+    `);
+  } else if (choice === 'trap') {
+    render(`
+      <div class="scene-art">🪤</div>
+      <div class="scene-title">The Trap</div>
+      <div class="scene-text">
+        You work fast and quiet. Vines stretched between trees at ankle height. Loose rocks stacked above a narrow path. A pile of dry leaves to make noise.
+        <br><br>
+        The attackers walk right into it.
+      </div>
+      <div class="scene-text">
+        The first one trips and crashes face-first into the dirt. The second triggers the rock pile, which tumbles down and blocks the path. The third panics and runs straight into a tree.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Killua</div>
+        <div class="dialogue-text"><em>*waking up, looking at the chaos*</em> "...What did I miss?"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"Handled it."</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Killua</div>
+        <div class="dialogue-text"><em>*impressed smirk*</em> "Not bad, ${state.name}."</div>
+      </div>
+      <div class="scene-text">
+        The attackers scramble away into the night. Your badges are safe.
+      </div>
+      <button class="btn btn-gold" onclick="sceneIslandDay7()">Day 7 →</button>
+    `);
+  } else {
+    render(`
+      <div class="scene-art">🎭</div>
+      <div class="scene-title">The Bluff</div>
+      <div class="scene-text">
+        You step out from the shadows alone, arms crossed. You make your voice as cold and confident as possible.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"I wouldn't do that if I were you. There are five of us. One is a trained assassin. One took a badge from HISOKA. And the tall one? He's been looking for a fight all week. So please... keep walking."</div>
+      </div>
+      <div class="scene-text">
+        The three attackers hesitate. Then one of them whispers: "Wait — did they say Hisoka?"
+        <br><br>
+        That's all it takes. They vanish into the jungle without another word.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text"><em>*waking up*</em> "Huh? What happened? Did I miss something?"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"Nothing, Mr. Leorio. Go back to sleep."</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Leorio</div>
+        <div class="dialogue-text"><em>*immediately falls back asleep*</em></div>
+      </div>
+      <button class="btn btn-gold" onclick="sceneIslandDay7()">Day 7 →</button>
+    `);
+  }
+}
+
+function sceneIslandDay7() {
+  render(`
+    <div class="scene-art">🚢</div>
+    <div class="scene-title">Day 7 — The Boat Arrives</div>
+    <div class="scene-text">
+      A horn blasts across the island. The seven days are up. A boat appears at the shoreline.
+      <br><br>
+      You gather with the remaining applicants on the beach. Some are triumphant. Some are broken. A few didn't make it at all.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Lippo</div>
+      <div class="dialogue-text">"Time's up! Present your badges. Anyone with 6 or more points passes Phase 4."</div>
+    </div>
+    <div class="scene-text">
+      Your heart is pounding. You step forward and present your badges.
+      <br><br>
+      <span class="gold">Your badge (+3 points) + Target Badge #198 (+3 points) = 6 points</span>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Lippo</div>
+      <div class="dialogue-text">"${state.name}. <span class="highlight">You pass.</span>"</div>
+    </div>
+    <div class="scene-text">
+      Gon passes. Killua passes. Kurapika passes. Leorio... sweats for a moment, then reveals his badges.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"HA! Mr. Leorio PASSES! Was there ever any doubt?!"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"Plenty."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"KILLUA I SWEAR—"</div>
+    </div>
+    ${state.hp < state.maxHp ? `
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"${state.name}, you look beat up. Here — I found these <span class="highlight">medicinal berries</span> on the island. They taste terrible but they work!" (+20 HP)</div>
+    </div>` : ''}
+    <button class="btn btn-gold" onclick="scenePhase4Complete()">Continue →</button>
+  `);
+  if (state.hp < state.maxHp) { heal(20); addItem('🫐 Medicinal Berries'); }
+}
+
+function scenePhase4Complete() {
+  render(`
+    <div class="scene-art">🏆</div>
+    <div class="scene-title">Phase 4 — Complete</div>
+    <div class="scene-text">
+      As the boat pulls away from Zevil Island, you look back at the jungle that tested everything you had — your strategy, your courage, and your loyalty to your friends.
+      <br><br>
+      In the distance, sitting at the prow of the boat, <span class="purple">Hisoka</span> shuffles his cards. He glances at Gon. Then at you. That same enigmatic smile.
+      ${state.hisokaWhisper ? `<br><br><span class="purple">His plan to break your group failed. And now Gon has proven himself. Whatever Hisoka is planning next... it's going to be big.</span>` : ''}
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Kurapika</div>
+      <div class="dialogue-text">"One more phase. The Final Phase. Whatever it is, we face it together."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"We've come so far! I can't believe we're almost Hunters!"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"Nobody better call me just 'Leorio' during the Final Phase or I'm forfeiting out of SPITE."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"...Leorio."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text"><em>*eye twitching*</em></div>
+    </div>
+    <div class="character-row">
+      <div class="character-card"><div class="char-emoji">⭐</div><div class="char-name">${state.name}</div><div class="char-role">HP: ${state.hp}/${state.maxHp}</div></div>
+      <div class="character-card"><div class="char-emoji">🧑‍🎣</div><div class="char-name">Gon</div><div class="char-role">Ally</div></div>
+      <div class="character-card"><div class="char-emoji">⚡</div><div class="char-name">Killua</div><div class="char-role">Ally</div></div>
+      <div class="character-card"><div class="char-emoji">👔</div><div class="char-name">Mr. Leorio</div><div class="char-role">Ally</div></div>
+      <div class="character-card"><div class="char-emoji">🔴</div><div class="char-name">Kurapika</div><div class="char-role">Ally</div></div>
+    </div>
+    <button class="btn btn-gold" onclick="scenePhase5Intro()">Proceed to the Final Phase →</button>
+  `);
+}
+
+// ══════════════════════════════════════════════
+//  PHASE 5: THE FINAL PHASE — TOURNAMENT
+// ══════════════════════════════════════════════
+
+function scenePhase5Intro() {
+  state.phase = 'Final Phase';
+  updateHud();
+  render(`
+    <div class="scene-art">🏟️</div>
+    <div class="scene-title">The Final Phase</div>
+    <div class="scene-text">
+      The airship lands on top of a massive tower. The remaining applicants are led inside to a vast arena — a polished stone floor surrounded by stadium seating. Examiners fill the stands, watching silently.
+      <br><br>
+      At the center of the arena stands <span class="highlight">Netero</span>, the Chairman of the Hunter Exam Selection Committee. Despite his age, his presence fills the room. He radiates power.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Netero</div>
+      <div class="dialogue-text">"Welcome to the Final Phase! You've all proven yourselves worthy through four grueling stages. Now comes the last test."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Netero</div>
+      <div class="dialogue-text">"The Final Phase is a <span class="gold">one-on-one tournament</span>. But this isn't an ordinary bracket. You only need <span class="highlight">one victory</span> to pass. Lose, and you get another chance — unless you're the last one standing with no wins."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"Wait... so only ONE person fails?"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Netero</div>
+      <div class="dialogue-text">"Correct. The bracket is designed so that only one applicant will leave without a Hunter License."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"That's... surprisingly generous."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Netero</div>
+      <div class="dialogue-text">"One more thing — a match ends when your opponent <span class="highlight">admits defeat</span>. Not by knockout. Not by death. You win by making them surrender. Killing your opponent is an automatic disqualification."</div>
+    </div>
+    <button class="btn btn-gold" onclick="sceneBracketReveal()">View the Bracket →</button>
+  `);
+}
+
+function sceneBracketReveal() {
+  render(`
+    <div class="scene-art">📋</div>
+    <div class="scene-title">The Tournament Bracket</div>
+    <div class="scene-text">
+      Netero unveils a large board. The bracket is displayed for all to see. Your eyes scan down the list until you find your name.
+    </div>
+    <div class="dialogue" style="margin-bottom:8px; border-left-color: var(--gold);">
+      <div class="dialogue-speaker" style="color: var(--gold);">Match 1</div>
+      <div class="dialogue-text">Gon vs. Hanzo</div>
+    </div>
+    <div class="dialogue" style="margin-bottom:8px; border-left-color: var(--purple);">
+      <div class="dialogue-speaker" style="color: var(--purple);">Match 2</div>
+      <div class="dialogue-text">Kurapika vs. Hisoka</div>
+    </div>
+    <div class="dialogue" style="margin-bottom:8px; border-left-color: var(--green-accent);">
+      <div class="dialogue-speaker" style="color: var(--green-accent);">Match 3</div>
+      <div class="dialogue-text"><span class="highlight">${state.name}</span> vs. Bodoro</div>
+    </div>
+    <div class="dialogue" style="margin-bottom:8px; border-left-color: var(--blue);">
+      <div class="dialogue-speaker" style="color: var(--blue);">Match 4</div>
+      <div class="dialogue-text">Killua vs. Pokkle</div>
+    </div>
+    <div class="dialogue" style="margin-bottom:8px; border-left-color: var(--red);">
+      <div class="dialogue-speaker" style="color: var(--red);">Match 5</div>
+      <div class="dialogue-text">Leorio vs. Bodoro (if Bodoro advances)</div>
+    </div>
+    <div class="scene-text">
+      Your opponent is <span class="highlight">Bodoro</span> — an older, experienced martial artist. He's calm and composed, with the look of someone who's fought a thousand battles.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Kurapika</div>
+      <div class="dialogue-text">"Bodoro is a veteran fighter. Don't underestimate him because of his age — experience is more dangerous than strength."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"You got this, ${state.name}! And if you lose, Mr. Leorio will avenge you in Match 5!"</div>
+    </div>
+    <button class="btn btn-gold" onclick="sceneMatch1()">Watch Match 1 →</button>
+  `);
+}
+
+function sceneMatch1() {
+  render(`
+    <div class="scene-art">⭐ vs 🥷</div>
+    <div class="scene-title">Match 1 — Gon vs. Hanzo</div>
+    <div class="scene-text">
+      Gon steps into the arena. His opponent is <span class="highlight">Hanzo</span> — a ninja from the Hidden Cloud Style. Shaved head, confident smirk, and arms crossed.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Hanzo</div>
+      <div class="dialogue-text">"Look, kid. I've trained my whole life for this. Just surrender now and save yourself the pain."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"No."</div>
+    </div>
+    <div class="scene-text">
+      What follows is one of the most <span class="danger">brutal</span> matches you've ever witnessed. Hanzo is faster, stronger, and more skilled. He breaks Gon's arm. He hits him again and again. Gon doesn't go down.
+      <br><br>
+      Three hours pass. Gon is battered, bleeding, barely standing — but he <span class="highlight">refuses to surrender</span>.
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="watchGonFight('shout')">
+        <span class="choice-letter">A</span> <strong>Shout encouragement.</strong> "GON! DON'T GIVE UP!"
+      </button>
+      <button class="choice-btn" onclick="watchGonFight('silent')">
+        <span class="choice-letter">B</span> <strong>Watch in silence.</strong> This is Gon's fight. He needs to do this on his own terms.
+      </button>
+      <button class="choice-btn" onclick="watchGonFight('worried')">
+        <span class="choice-letter">C</span> <strong>Turn to Killua.</strong> "Should we stop this? He's going to get seriously hurt."
+      </button>
+    </div>
+  `);
+}
+
+function watchGonFight(choice) {
+  state.choices.push({ scene: 'gonFight', choice });
+  let reaction = '';
+  if (choice === 'shout') {
+    reaction = `
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"GON! YOU DIDN'T COME ALL THIS WAY TO QUIT! REMEMBER WHY YOU'RE HERE!"</div>
+      </div>
+      <div class="scene-text">
+        Gon hears you. Through his swollen eyes, he manages a grin.
+      </div>
+    `;
+  } else if (choice === 'silent') {
+    reaction = `
+      <div class="scene-text">
+        You clench your fists and watch. Every hit makes you flinch. But you know Gon — he wouldn't want you to interfere.
+      </div>
+    `;
+  } else {
+    reaction = `
+      <div class="dialogue">
+        <div class="dialogue-speaker">Killua</div>
+        <div class="dialogue-text">"...No. Look at his eyes. He's not in pain. He's thinking. Gon doesn't know how to lose."</div>
+      </div>
+    `;
+  }
+
+  render(`
+    <div class="scene-art">⭐</div>
+    <div class="scene-title">Gon's Resolve</div>
+    ${reaction}
+    <div class="scene-text">
+      Hanzo raises his blade to Gon's throat.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Hanzo</div>
+      <div class="dialogue-text">"SURRENDER! I'll cut your legs off if I have to! I don't want to do this, kid!"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"No. I won't surrender. But I won't die either. You said killing means disqualification. So you can't actually kill me. Which means... <span class="highlight">you're the one who has to decide when to stop</span>."</div>
+    </div>
+    <div class="scene-text">
+      Silence. The entire arena goes still. Hanzo stares at Gon for a long, long moment. Then he laughs. Truly laughs.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Hanzo</div>
+      <div class="dialogue-text">"You're insane, kid. Absolutely insane." <em>*sheathes blade*</em> "...I surrender."</div>
+    </div>
+    <div class="scene-text">
+      The arena erupts. <span class="gold">Gon wins Match 1.</span>
+      <br><br>
+      Gon promptly passes out with a smile on his face.
+    </div>
+    <button class="btn btn-gold" onclick="sceneMatch2()">Match 2 →</button>
+  `);
+}
+
+function sceneMatch2() {
+  render(`
+    <div class="scene-art">🔴 vs 🃏</div>
+    <div class="scene-title">Match 2 — Kurapika vs. Hisoka</div>
+    <div class="scene-text">
+      Kurapika steps into the arena. Across from him stands <span class="purple">Hisoka</span>, grinning like a cat that just found a mouse.
+      <br><br>
+      The tension is suffocating. Everyone in the stands holds their breath.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Hisoka</div>
+      <div class="dialogue-text">"Ah, the boy with the <span class="red">scarlet eyes</span>. I've been curious about you."</div>
+    </div>
+    <div class="scene-text">
+      The fight begins — and it's fast. Kurapika is skilled, precise, and fueled by a deep rage. But Hisoka is on another level entirely. He dodges everything with minimal effort, toying with Kurapika.
+      <br><br>
+      Then Hisoka leans in close and whispers something to Kurapika. Whatever he says makes Kurapika's eyes flash <span class="red">scarlet</span> for a brief moment.
+      <br><br>
+      Hisoka steps back. Smiles. And raises his hand.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Hisoka</div>
+      <div class="dialogue-text">"I surrender."</div>
+    </div>
+    <div class="scene-text">
+      Gasps fill the arena. <span class="gold">Kurapika wins Match 2</span> — but nobody believes Hisoka actually lost. He gave up on purpose.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"He threw the match. Whatever he whispered to Kurapika... that was the real play."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"That creep is always scheming. I don't like it."</div>
+    </div>
+    <button class="btn btn-gold" onclick="sceneMatch3Prep()">Your Match is Next →</button>
+  `);
+}
+
+function sceneMatch3Prep() {
+  render(`
+    <div class="scene-art">⭐ vs 🥋</div>
+    <div class="scene-title">Match 3 — ${state.name} vs. Bodoro</div>
+    <div class="scene-text">
+      Your name is called. Your heart is pounding. You step into the arena.
+      <br><br>
+      Across from you stands <span class="highlight">Bodoro</span> — an older man with a weathered face and calm, steady eyes. He bows respectfully before taking a fighting stance.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Bodoro</div>
+      <div class="dialogue-text">"You've done well to make it this far, young one. I won't hold back — and I expect the same from you."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text"><em>*from the stands*</em> "CRUSH HIM, ${state.name}! MR. LEORIO BELIEVES IN YOU!"</div>
+    </div>
+    <div class="scene-text">
+      You need to decide your approach. Bodoro is older but experienced. He's still injured from the previous phases. How do you fight?
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="matchStrategy('aggressive')">
+        <span class="choice-letter">A</span> <strong>Go on the offensive.</strong> Hit fast and hard before he can use his experience against you.
+      </button>
+      <button class="choice-btn" onclick="matchStrategy('defensive')">
+        <span class="choice-letter">B</span> <strong>Play defensive.</strong> Let him tire himself out. He's injured — patience is your weapon.
+      </button>
+      <button class="choice-btn" onclick="matchStrategy('talk')">
+        <span class="choice-letter">C</span> <strong>Talk to him.</strong> Try to convince him to surrender without fighting. He's accomplished enough already.
+      </button>
+    </div>
+  `);
+}
+
+function matchStrategy(choice) {
+  state.choices.push({ scene: 'matchStrategy', choice });
+  if (choice === 'aggressive') {
+    takeDamage(15);
+    render(`
+      <div class="scene-art">💥</div>
+      <div class="scene-title">All Out Attack</div>
+      <div class="scene-text">
+        You charge in with everything you have. Bodoro's eyes widen — he didn't expect you to be this fast.
+        <br><br>
+        You land two solid hits. But Bodoro is a veteran. He reads your third strike, sidesteps, and counters with a precise palm strike to your chest. <span class="danger">-15 HP!</span>
+        <br><br>
+        You stagger but don't fall. Bodoro looks at you with something like respect.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Bodoro</div>
+        <div class="dialogue-text">"Good speed. But predictable. You telegraph your attacks."</div>
+      </div>
+      <div class="choices">
+        <button class="choice-btn" onclick="matchRound2('adapt')">
+          <span class="choice-letter">A</span> <strong>Adapt your style.</strong> He said you're predictable? Change it up — feints, misdirection, be unpredictable.
+        </button>
+        <button class="choice-btn" onclick="matchRound2('grit')">
+          <span class="choice-letter">B</span> <strong>Push through.</strong> Trade hits. You're younger, you can take more. Wear him down.
+        </button>
+      </div>
+    `);
+  } else if (choice === 'defensive') {
+    render(`
+      <div class="scene-art">🛡️</div>
+      <div class="scene-title">Patience</div>
+      <div class="scene-text">
+        You hold your ground, letting Bodoro come to you. He attacks with textbook martial arts — crisp, efficient strikes. But you can see him wincing. The injuries from Zevil Island are slowing him down.
+        <br><br>
+        Five minutes pass. Ten minutes. Bodoro is breathing harder. You're barely touched.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Bodoro</div>
+        <div class="dialogue-text">"Clever strategy. You noticed my injuries."</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"I've learned a lot in this exam. Patience is sometimes the best weapon."</div>
+      </div>
+      <div class="choices">
+        <button class="choice-btn" onclick="matchRound2('now')">
+          <span class="choice-letter">A</span> <strong>Strike now.</strong> He's tired — this is your moment. End it.
+        </button>
+        <button class="choice-btn" onclick="matchRound2('respect')">
+          <span class="choice-letter">B</span> <strong>Offer him a way out.</strong> "You've proven yourself already. There's no shame in surrendering."
+        </button>
+      </div>
+    `);
+  } else {
+    render(`
+      <div class="scene-art">🤝</div>
+      <div class="scene-title">Words as Weapons</div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"Bodoro. You're a martial artist. You've devoted your life to your craft. You made it to the Final Phase — that's already incredible. But I can see you're injured. You don't need to prove anything to anyone in this room."</div>
+      </div>
+      <div class="scene-text">
+        Bodoro studies you carefully. The arena is silent.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Bodoro</div>
+        <div class="dialogue-text">"...You speak with wisdom beyond your years. But a martial artist doesn't surrender just because someone asks nicely."</div>
+      </div>
+      <div class="scene-text">
+        He takes a fighting stance.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Bodoro</div>
+        <div class="dialogue-text">"Show me what you've got, ${state.name}. <span class="highlight">Earn</span> my surrender."</div>
+      </div>
+      <div class="choices">
+        <button class="choice-btn" onclick="matchRound2('earn')">
+          <span class="choice-letter">A</span> <strong>Accept the challenge.</strong> "Fair enough. Let's do this."
+        </button>
+        <button class="choice-btn" onclick="matchRound2('outthink')">
+          <span class="choice-letter">B</span> <strong>Outthink him.</strong> Use everything you've learned — from Gon's creativity, Killua's speed, Kurapika's strategy.
+        </button>
+      </div>
+    `);
+  }
+}
+
+function matchRound2(choice) {
+  state.choices.push({ scene: 'matchRound2', choice });
+  if (choice === 'adapt') {
+    render(`
+      <div class="scene-art">🌀</div>
+      <div class="scene-title">Unpredictable</div>
+      <div class="scene-text">
+        You change everything. You feint left, strike right. You drop low when he expects high. You mimic moves you saw from Gon, Killua, even Hanzo.
+        <br><br>
+        Bodoro can't read you anymore. His experience is useless against someone who fights with no pattern.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Bodoro</div>
+        <div class="dialogue-text">"What style IS this?!"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"It's the Hunter Exam style. I learned it from my friends."</div>
+      </div>
+      <div class="scene-text">
+        One final feint — you pretend to go for a kick, then spin and lock his arm behind his back. He struggles, but his injuries make it impossible to break free.
+      </div>
+      <button class="btn btn-gold" onclick="matchVictory()">Finish the match →</button>
+    `);
+  } else if (choice === 'grit') {
+    takeDamage(10);
+    render(`
+      <div class="scene-art">💥</div>
+      <div class="scene-title">Trading Blows</div>
+      <div class="scene-text">
+        It's a war of attrition. Hit after hit, neither of you backs down. Bodoro lands a kick to your ribs (<span class="danger">-10 HP</span>). You land a combination to his shoulder — right on an old wound.
+        <br><br>
+        Bodoro gasps and drops to one knee. His shoulder is done.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text"><em>*breathing hard*</em> "You can stop. Please."</div>
+      </div>
+      <div class="scene-text">
+        Bodoro looks up at you. Then at his useless arm. Then he smiles.
+      </div>
+      <button class="btn btn-gold" onclick="matchVictory()">Finish the match →</button>
+    `);
+  } else if (choice === 'now') {
+    render(`
+      <div class="scene-art">⚡</div>
+      <div class="scene-title">The Perfect Moment</div>
+      <div class="scene-text">
+        Bodoro overextends on a punch. You see the opening — and take it. You sweep his legs and pin him to the ground in one fluid motion.
+        <br><br>
+        He tries to fight back, but his body won't cooperate. The injuries, the exhaustion — it all catches up at once.
+      </div>
+      <button class="btn btn-gold" onclick="matchVictory()">Finish the match →</button>
+    `);
+  } else if (choice === 'respect') {
+    render(`
+      <div class="scene-art">🤝</div>
+      <div class="scene-title">Mutual Respect</div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"You've fought well, Bodoro. But look at yourself — you can barely stand. There's no dishonor in knowing when to stop. A true martial artist knows their limits."</div>
+      </div>
+      <div class="scene-text">
+        Bodoro lowers his guard. He takes a long, steadying breath. Then he looks at you — really looks at you.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Bodoro</div>
+        <div class="dialogue-text">"You sound like my master. He always said the strongest warriors are the ones who don't need to fight."</div>
+      </div>
+      <button class="btn btn-gold" onclick="matchVictory()">Finish the match →</button>
+    `);
+  } else if (choice === 'earn') {
+    takeDamage(10);
+    render(`
+      <div class="scene-art">⚔️</div>
+      <div class="scene-title">Earning It</div>
+      <div class="scene-text">
+        You charge in, meeting Bodoro head-on. It's a fast, furious exchange. He's technically better — but you're more determined.
+        <br><br>
+        He clips you with an elbow (<span class="danger">-10 HP</span>), but you grab his arm and use his momentum to flip him over your shoulder. He crashes to the ground.
+        <br><br>
+        Before he can get up, you press your forearm against his chest, pinning him.
+      </div>
+      <button class="btn btn-gold" onclick="matchVictory()">Finish the match →</button>
+    `);
+  } else {
+    render(`
+      <div class="scene-art">🧠</div>
+      <div class="scene-title">Everything You've Learned</div>
+      <div class="scene-text">
+        You close your eyes for half a second. And in that moment, you remember.
+        <br><br>
+        Gon's <span class="highlight">creativity</span> — do what nobody expects. Killua's <span class="highlight">speed</span> — strike before they react. Kurapika's <span class="highlight">analysis</span> — find the weakness. Mr. Leorio's <span class="highlight">heart</span> — never give up.
+        <br><br>
+        You open your eyes. And you move.
+      </div>
+      <div class="scene-text">
+        You fake a stumble — Bodoro lunges to capitalize. But you spin under his reach, tap the nerve cluster behind his knee (something Killua would do), and sweep him to the ground.
+        <br><br>
+        He's down. Pinned. And he's <em>laughing</em>.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Bodoro</div>
+        <div class="dialogue-text">"That was brilliant. You didn't just learn from your friends — you became something new."</div>
+      </div>
+      <button class="btn btn-gold" onclick="matchVictory()">Finish the match →</button>
+    `);
+  }
+}
+
+function matchVictory() {
+  render(`
+    <div class="scene-art">🏆</div>
+    <div class="scene-title">Victory</div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Bodoro</div>
+      <div class="dialogue-text">"...I surrender. You've earned it, ${state.name}. Go become a great Hunter."</div>
+    </div>
+    <div class="scene-text">
+      The arena erupts in applause. You did it. <span class="gold">${state.name} wins Match 3!</span>
+      <br><br>
+      You've won your match. You're going to be a <span class="gold">Hunter</span>.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text"><em>*screaming from the stands*</em> "THAT'S MY FRIEND! DID EVERYONE SEE THAT?! THAT'S ${state.name.toUpperCase()}! AND I'M MR. LEORIO!"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"...Nobody asked, Leorio."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"MR.!!!"</div>
+    </div>
+    <button class="btn btn-gold" onclick="sceneMatch4()">Watch Match 4 →</button>
+  `);
+}
+
+function sceneMatch4() {
+  render(`
+    <div class="scene-art">⚡ vs 🎯</div>
+    <div class="scene-title">Match 4 — Killua vs. Pokkle</div>
+    <div class="scene-text">
+      Killua steps into the arena. His opponent, Pokkle, is a skilled archer — but against Killua, it's like bringing a bow to a knife fight.
+      <br><br>
+      The match lasts less than thirty seconds. Killua moves so fast he's practically invisible. Pokkle surrenders before a single punch is thrown.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text"><em>*walking back, bored*</em> "That was pointless."</div>
+    </div>
+    <div class="scene-text">
+      <span class="gold">Killua wins Match 4.</span>
+      <br><br>
+      But then something strange happens. A tall applicant you don't recognize approaches Killua. He has pins sticking out of his head and a blank, unsettling expression.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">??? (Pin Applicant)</div>
+      <div class="dialogue-text">"Kil. It's time to come home."</div>
+    </div>
+    <div class="scene-text">
+      Killua freezes. His entire demeanor changes — the confidence, the boredom, the smirk. Gone. Replaced by <span class="danger">fear</span>.
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="illumiReveal('intervene')">
+        <span class="choice-letter">A</span> <strong>Step in.</strong> Get between Killua and this stranger. Something is very wrong.
+      </button>
+      <button class="choice-btn" onclick="illumiReveal('watch')">
+        <span class="choice-letter">B</span> <strong>Watch carefully.</strong> You don't know what's happening, but rushing in might make it worse.
+      </button>
+      <button class="choice-btn" onclick="illumiReveal('ask')">
+        <span class="choice-letter">C</span> <strong>Ask Killua.</strong> "Killua... who is this?"
+      </button>
+    </div>
+  `);
+}
+
+function illumiReveal(choice) {
+  state.choices.push({ scene: 'illumiReveal', choice });
+  let intro = '';
+  if (choice === 'intervene') {
+    intro = `
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text"><em>*stepping between them*</em> "Back off. Whoever you are, you're not taking Killua anywhere."</div>
+      </div>
+      <div class="scene-text">
+        The pin-faced man looks at you with dead, empty eyes. A chill runs through your entire body.
+      </div>
+    `;
+  } else if (choice === 'watch') {
+    intro = `
+      <div class="scene-text">
+        You hold back, watching the exchange with growing dread. Something about this person is deeply, fundamentally wrong.
+      </div>
+    `;
+  } else {
+    intro = `
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"Killua... who is this person?"</div>
+      </div>
+      <div class="scene-text">
+        Killua doesn't answer. He's trembling.
+      </div>
+    `;
+  }
+
+  render(`
+    <div class="scene-art">👁️</div>
+    <div class="scene-title">Illumi Zoldyck</div>
+    ${intro}
+    <div class="scene-text">
+      The man reaches up and pulls the pins from his face. His features shift, rearrange, transform. The plain face melts away, revealing long black hair, dark eyes, and an expression of absolute coldness.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Illumi</div>
+      <div class="dialogue-text">"Hello, little brother."</div>
+    </div>
+    <div class="scene-text">
+      <span class="purple">Illumi Zoldyck</span>. Killua's eldest brother. An assassin of the highest order. He's been hiding among the applicants this entire time.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Illumi</div>
+      <div class="dialogue-text">"You don't need friends, Kil. You're a Zoldyck. You were born to be an assassin. These people..." <em>*glances at you*</em> "...are <span class="danger">distractions</span>."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Killua</div>
+      <div class="dialogue-text">"I... I..."</div>
+    </div>
+    <div class="scene-text">
+      Killua's eyes go blank. Whatever Illumi said — whatever conditioning he put into Killua's mind since childhood — it's taking over. Killua turns and walks toward the exit.
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="killuaLeaves('scream')">
+        <span class="choice-letter">A</span> <strong>Scream his name.</strong> "KILLUA! DON'T LISTEN TO HIM! YOU'RE MORE THAN YOUR FAMILY!"
+      </button>
+      <button class="choice-btn" onclick="killuaLeaves('block')">
+        <span class="choice-letter">B</span> <strong>Block his path.</strong> Stand in the doorway. Don't let him leave.
+      </button>
+      <button class="choice-btn" onclick="killuaLeaves('gon')">
+        <span class="choice-letter">C</span> <strong>Run to Gon.</strong> Gon is Killua's best friend — maybe he can reach him.
+      </button>
+    </div>
+  `);
+}
+
+function killuaLeaves(choice) {
+  state.choices.push({ scene: 'killuaLeaves', choice });
+  let response = '';
+  if (choice === 'scream') {
+    response = `
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"KILLUA! You said this group 'isn't bad'! You said you stayed because you CHOSE to! That's not a distraction — THAT'S YOUR LIFE! DON'T LET HIM TAKE IT FROM YOU!"</div>
+      </div>
+      <div class="scene-text">
+        Killua pauses. For one heartbreaking moment, his hand trembles on the door handle. Then Illumi's aura flares — dark, suffocating, ancient — and Killua's eyes go blank again.
+      </div>
+    `;
+  } else if (choice === 'block') {
+    response = `
+      <div class="scene-text">
+        You sprint to the exit and spread your arms wide, blocking the door.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"You're not leaving, Killua. Not like this."</div>
+      </div>
+      <div class="scene-text">
+        Killua looks at you with empty eyes. Then, with speed you can't even track, he moves past you. You didn't even feel him touch you. He's just... gone.
+      </div>
+    `;
+  } else {
+    response = `
+      <div class="scene-text">
+        You rush to the medical bay where Gon is recovering from his match. You shake him awake.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">${state.name}</div>
+        <div class="dialogue-text">"GON! It's Killua — his brother is here! He's controlling him! Killua's leaving!"</div>
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Gon</div>
+        <div class="dialogue-text"><em>*eyes snap open*</em> "WHAT?!"</div>
+      </div>
+      <div class="scene-text">
+        Gon tries to stand but collapses — his body is too broken from the fight with Hanzo. Tears stream down his face.
+      </div>
+      <div class="dialogue">
+        <div class="dialogue-speaker">Gon</div>
+        <div class="dialogue-text">"Killua... KILLUA!!"</div>
+      </div>
+    `;
+  }
+
+  render(`
+    <div class="scene-art">💔</div>
+    <div class="scene-title">Killua Leaves</div>
+    ${response}
+    <div class="scene-text">
+      Killua walks out of the arena. He doesn't look back.
+      <br><br>
+      <span class="danger">Killua has left the Hunter Exam.</span>
+      <br><br>
+      Illumi watches him go with a satisfied expression. Then he turns to you.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Illumi</div>
+      <div class="dialogue-text">"Don't worry. You'll never see him again."</div>
+    </div>
+    <div class="scene-text">
+      The remaining matches are called off. The results are finalized. Despite the heartbreak, the ceremony must go on.
+    </div>
+    <button class="btn btn-gold" onclick="sceneCeremony()">The Ceremony →</button>
+  `);
+}
+
+function sceneCeremony() {
+  render(`
+    <div class="scene-art">🎖️</div>
+    <div class="scene-title">The Hunter License Ceremony</div>
+    <div class="scene-text">
+      Chairman Netero stands before the remaining applicants. In his hands is a tray of small, gleaming cards — <span class="gold">Hunter Licenses</span>.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Netero</div>
+      <div class="dialogue-text">"Congratulations. You have survived the Hunter Exam. Each of you has demonstrated intelligence, courage, perseverance, and the will to never give up. You are now <span class="gold">Licensed Hunters</span>."</div>
+    </div>
+    <div class="scene-text">
+      He calls each name. One by one, the new Hunters step forward.
+      <br><br>
+      <span class="gold">"${state.name}."</span>
+      <br><br>
+      Your legs are shaking as you walk forward. Netero places the Hunter License in your hands. It's warm. It's real.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Netero</div>
+      <div class="dialogue-text">"You showed something special during this exam, ${state.name}. Leadership. The ability to bring people together. Don't lose that."</div>
+    </div>
+    ${state.hp < state.maxHp ? `
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text">"Come here, you look terrible." <em>*patches you up one more time*</em> "That's the LAST time, though! ...Just kidding. Mr. Leorio always takes care of his friends." (+25 HP)</div>
+    </div>` : ''}
+    <button class="btn btn-gold" onclick="sceneEnding()">Continue →</button>
+  `);
+  if (state.hp < state.maxHp) { heal(25); addItem('🩹 Mr. Leorio\'s Final Patch-Up'); }
+}
+
+function sceneEnding() {
+  render(`
+    <div class="scene-art">🌅</div>
+    <div class="scene-title">A New Beginning</div>
+    <div class="scene-text">
+      The sun is setting as you stand on the rooftop of the exam tower. The sky is painted in shades of orange and gold. Below, the city stretches out — a world of infinite possibility.
+      <br><br>
+      Gon stands next to you, arm in a sling but grinning ear to ear.
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text">"We did it, ${state.name}. We're Hunters."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">${state.name}</div>
+      <div class="dialogue-text">"Yeah... we did. But it doesn't feel complete without Killua."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Gon</div>
+      <div class="dialogue-text"><em>*determined look*</em> "I'm going to find him. I'm going to the Zoldyck estate and I'm bringing him back."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">${state.name}</div>
+      <div class="dialogue-text">"You mean WE'RE bringing him back."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Kurapika</div>
+      <div class="dialogue-text"><em>*walking up*</em> "I have my own path to walk now. The Phantom Troupe won't find themselves. But... I'll always be just a phone call away."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text"><em>*wiping tears*</em> "I'm NOT crying! I just have allergies! It's the — the pollen up here!"</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">${state.name}</div>
+      <div class="dialogue-text">"...It's okay, Mr. Leorio."</div>
+    </div>
+    <div class="dialogue">
+      <div class="dialogue-speaker">Leorio</div>
+      <div class="dialogue-text"><em>*sobbing*</em> "YOU CALLED ME MR. LEORIO WITHOUT BEING CORRECTED! THIS IS THE BEST DAY OF MY LIFE!"</div>
+    </div>
+    <div class="scene-text">
+      You look at your Hunter License one more time. It catches the last rays of sunlight and gleams.
+      <br><br>
+      The Hunter Exam is over. But your journey? It's just beginning.
+      <br><br>
+      <span class="gold" style="font-size: 22px; font-family: 'Cinzel', serif;">Congratulations, Hunter ${state.name}.</span>
+    </div>
+    <button class="btn btn-gold" onclick="showSummary()">View Your Journey →</button>
+  `);
 }
 
 // ══════════════════════════════════════════════
@@ -3573,6 +5940,15 @@ function showSummary() {
         <div class="dialogue-speaker">Hisoka Encounter</div>
         <div class="dialogue-text">${hisokaDesc}</div>
       </div>
+      ${(function() {
+        const wr = state.choices.find(c => c.scene === 'whisperResponse');
+        if (!wr) return '';
+        let d = '';
+        if (wr.choice === 'confront') d = 'Called out Hisoka\'s manipulation immediately';
+        else if (wr.choice === 'give_space') d = 'Gave the group space before talking to them';
+        else d = 'Gave a speech to the whole group';
+        return '<div class="dialogue" style="margin-bottom:12px;"><div class="dialogue-speaker">Hisoka\'s Whisper</div><div class="dialogue-text">' + d + ' — then rallied everyone back together</div></div>';
+      })()}
       <div class="dialogue" style="margin-bottom:12px;">
         <div class="dialogue-speaker">Wetlands Path</div>
         <div class="dialogue-text">${wetDesc}</div>
@@ -3637,6 +6013,78 @@ function showSummary() {
         if (!tf) return '';
         let d = tf.choice === 'long' ? 'Voted for the long path — no one left behind' : 'Voted for the short path — but the group chose long';
         return '<div class="dialogue" style="margin-bottom:12px;"><div class="dialogue-speaker">Final Path Vote</div><div class="dialogue-text">' + d + '</div></div>';
+      })()}
+      ${(function() {
+        const is = state.choices.find(c => c.scene === 'islandStrategy');
+        if (!is) return '';
+        let d = '';
+        if (is.choice === 'hunt') d = 'Went hunting immediately — aggressive and decisive';
+        else if (is.choice === 'camp') d = 'Set up camp first — patient and strategic';
+        else d = 'Regrouped with friends — strength in numbers';
+        return '<div class="dialogue" style="margin-bottom:12px;"><div class="dialogue-speaker">Island Strategy</div><div class="dialogue-text">' + d + '</div></div>';
+      })()}
+      ${(function() {
+        const ta = state.choices.find(c => c.scene === 'targetApproach');
+        if (!ta) return '';
+        let d = '';
+        if (ta.choice === 'rush') d = 'Rushed the target — got the badge but took an arrow';
+        else if (ta.choice === 'distract') d = 'Created a distraction — took the badge cleanly';
+        else d = 'Let the archer strike first — played the long game';
+        return '<div class="dialogue" style="margin-bottom:12px;"><div class="dialogue-speaker">Badge Hunt</div><div class="dialogue-text">' + d + '</div></div>';
+      })()}
+      ${(function() {
+        const gb = state.choices.find(c => c.scene === 'gonBadge');
+        if (!gb) return '';
+        let d = '';
+        if (gb.choice === 'give') d = 'Gave Gon a spare badge — true friendship';
+        else if (gb.choice === 'hunt') d = 'Helped Gon hunt a new badge — teamwork';
+        else d = 'Tracked down the thief — got Gon\'s badge back';
+        return '<div class="dialogue" style="margin-bottom:12px;"><div class="dialogue-speaker">Helping Gon</div><div class="dialogue-text">' + d + '</div></div>';
+      })()}
+      ${(function() {
+        const na = state.choices.find(c => c.scene === 'nightAmbush');
+        if (!na) return '';
+        let d = '';
+        if (na.choice === 'wake') d = 'Woke everyone — scared off attackers with numbers';
+        else if (na.choice === 'trap') d = 'Set a trap — handled it solo';
+        else d = 'Bluffed the attackers — scared them off with words';
+        return '<div class="dialogue" style="margin-bottom:12px;"><div class="dialogue-speaker">Night Ambush</div><div class="dialogue-text">' + d + '</div></div>';
+      })()}
+      ${(function() {
+        const gf = state.choices.find(c => c.scene === 'gonFight');
+        if (!gf) return '';
+        let d = '';
+        if (gf.choice === 'shout') d = 'Shouted encouragement to Gon during his fight';
+        else if (gf.choice === 'silent') d = 'Watched Gon\'s fight in respectful silence';
+        else d = 'Worried about Gon — turned to Killua for reassurance';
+        return '<div class="dialogue" style="margin-bottom:12px;"><div class="dialogue-speaker">Gon vs Hanzo</div><div class="dialogue-text">' + d + '</div></div>';
+      })()}
+      ${(function() {
+        const ms = state.choices.find(c => c.scene === 'matchStrategy');
+        if (!ms) return '';
+        let d = '';
+        if (ms.choice === 'aggressive') d = 'Fought aggressively against Bodoro';
+        else if (ms.choice === 'defensive') d = 'Played defensive — waited for the right moment';
+        else d = 'Tried diplomacy first — earned Bodoro\'s respect';
+        return '<div class="dialogue" style="margin-bottom:12px;"><div class="dialogue-speaker">Your Match</div><div class="dialogue-text">' + d + '</div></div>';
+      })()}
+      ${(function() {
+        const ir = state.choices.find(c => c.scene === 'illumiReveal');
+        if (!ir) return '';
+        let d = '';
+        if (ir.choice === 'intervene') d = 'Stepped between Killua and Illumi';
+        else if (ir.choice === 'watch') d = 'Watched carefully — assessed the threat';
+        else d = 'Asked Killua who the stranger was';
+        return '<div class="dialogue" style="margin-bottom:12px;"><div class="dialogue-speaker">Illumi Reveal</div><div class="dialogue-text">' + d + '</div></div>';
+      })()}
+      ${(function() {
+        const kl = state.choices.find(c => c.scene === 'killuaLeaves');
+        if (!kl) return '';
+        let d = '';
+        if (kl.choice === 'scream') d = 'Screamed for Killua to stay — almost reached him';
+        else if (kl.choice === 'block') d = 'Tried to block his path — Killua was too fast';
+        else d = 'Ran to wake Gon — Killua\'s best friend couldn\'t stop it either';
+        return '<div class="dialogue" style="margin-bottom:12px;"><div class="dialogue-speaker">Killua Leaves</div><div class="dialogue-text">' + d + '</div></div>';
       })()}
       ${state.inventory.length > 0 ? `
       <div class="dialogue" style="margin-bottom:12px;">
